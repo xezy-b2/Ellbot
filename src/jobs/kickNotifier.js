@@ -105,6 +105,12 @@ async function apiGet(endpoint, params) {
   return data?.data || [];
 }
 
+/** Une miniature peut être une URL ou un objet { url } / { src } selon l'API */
+export function pickThumb(t) {
+  const u = typeof t === 'string' ? t : (t?.url || t?.src || '');
+  return /^https?:\/\//.test(u) ? u : '';
+}
+
 /**
  * Format commun renvoyé par les deux méthodes :
  * { slug, name, live, streamKey, title, category, viewers, thumbnail, avatar, startedAt }
@@ -120,7 +126,7 @@ export function fromOfficial(channel, user) {
     title: channel.stream_title || '',
     category: channel.category?.name || '',
     viewers: Number(st.viewer_count) || 0,
-    thumbnail: st.thumbnail || '',
+    thumbnail: pickThumb(st.thumbnail),
     avatar: user?.profile_picture || '',
     startedAt: st.start_time || null,
   };
@@ -136,7 +142,7 @@ export function fromWebsite(slug, ch) {
     title: ls?.session_title || '',
     category: ls?.categories?.[0]?.name || '',
     viewers: Number(ls?.viewer_count) || 0,
-    thumbnail: ls?.thumbnail?.url || ls?.thumbnail?.src || '',
+    thumbnail: pickThumb(ls?.thumbnail),
     avatar: ch?.user?.profile_pic || '',
     startedAt: ls?.start_time || ls?.created_at || null,
   };
@@ -150,8 +156,15 @@ async function fetchOfficial(slugs) {
     const ids = channels.map(c => c.broadcaster_user_id).filter(Boolean);
     const users = ids.length ? await apiGet('users', { id: ids }).catch(() => []) : [];
     const byId = new Map(users.map(u => [String(u.user_id), u]));
+    // La miniature est souvent absente de /channels : on la prend dans /livestreams pour les chaînes en live
+    const liveIds = channels.filter(c => c.stream?.is_live).map(c => c.broadcaster_user_id).filter(Boolean);
+    const streams = liveIds.length ? await apiGet('livestreams', { broadcaster_user_id: liveIds, limit: 100 }).catch(() => []) : [];
+    const streamById = new Map(streams.map(l => [String(l.broadcaster_user_id), l]));
     for (const c of channels) {
       const s = fromOfficial(c, byId.get(String(c.broadcaster_user_id)));
+      const l = streamById.get(String(c.broadcaster_user_id));
+      s.thumbnail = pickThumb(s.thumbnail) || pickThumb(l?.thumbnail) || pickThumb(c.banner_picture);
+      if (s.live && !s.thumbnail) LOG(`Pas de miniature pour '${s.slug}' (channels: ${JSON.stringify(c.stream?.thumbnail ?? null)}, livestreams: ${JSON.stringify(l?.thumbnail ?? null)})`);
       out.set(s.slug, s);
     }
   }
@@ -205,7 +218,8 @@ export function buildKickEmbed(s, block, { test = false } = {}) {
     .setFooter({ text: 'Kick' })
     .setTimestamp(validDate(s.startedAt));
   if (s.avatar) embed.setThumbnail(s.avatar);
-  if (s.thumbnail) embed.setImage(s.thumbnail + (s.thumbnail.includes('?') ? '&' : '?') + `t=${Date.now()}`);
+  // anti-cache seulement si l'URL n'a pas déjà de paramètres (une URL signée deviendrait invalide)
+  if (s.thumbnail) embed.setImage(s.thumbnail.includes('?') ? s.thumbnail : `${s.thumbnail}?t=${Date.now()}`);
   return embed;
 }
 
