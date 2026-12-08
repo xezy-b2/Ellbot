@@ -1,6 +1,7 @@
 import { runSocialNotifications } from './jobs/socialNotifier.js';
 import { runFreeGames } from './jobs/freeGames.js';
 import { runTwitchNotifier } from './jobs/twitchNotifier.js';
+import { runKickNotifier } from './jobs/kickNotifier.js';
 import cron from 'node-cron';
 import { sendMonthlyLeaderboard } from './utils/monthlylearderboard.js';
 import { assignMonthlyRoles } from './utils/monthlyRoles.js';
@@ -16,7 +17,7 @@ let started = false;
  * Lance les tâches de fond :
  * - Social (YouTube) : toutes les 5 minutes
  * - Free Games : toutes les 2 heures
- * - Twitch : géré par runTwitchNotifier (qui a déjà son propre intervalle de 2 min)
+ * - Twitch / Kick : chacun gère son propre intervalle de 2 min
  * - Classement mensuel : le 1er du mois à minuit (Paris)
  * - Messages récurrents
  */
@@ -52,6 +53,9 @@ export function startSchedulers(client) {
   // toutes les 2 minutes (720 par jour) → appels à l'API Twitch qui s'accumulent sans fin.
   // On l'appelle maintenant UNE seule fois.
   runTwitchNotifier(client).catch(e => LOG('twitch error', e.message));
+
+  // Kick : même principe que Twitch (son propre intervalle de 2 min)
+  runKickNotifier(client).catch(e => LOG('kick error', e.message));
 
   // Messages récurrents (n'étaient jamais démarrés avant)
   startRecurringMessages(client).catch(e => LOG('recurring error', e.message));

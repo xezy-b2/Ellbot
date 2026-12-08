@@ -36,6 +36,7 @@
     ytTest: { ok: 'Dernière vidéo envoyée (sans ping).' },
     bdTest: { ok: "Message d'anniversaire de test envoyé." },
     storeTest: { ok: 'Jeux gratuits actuels envoyés (sans ping).' },
+    kickTest: { ok: 'Notification Kick de test envoyée (sans @everyone).' },
   };
   const ERRORS = {
     error: () => "Une erreur est survenue lors de l'enregistrement.",
@@ -51,6 +52,7 @@
     bdTest: (v) => (v === 'channel' ? 'Choisis un salon pour les anniversaires, puis enregistre.' : null),
     ytNotFound: (v) => `Chaîne(s) YouTube introuvable(s) : ${v}. Vérifie le lien ou utilise l'identifiant UC…`,
     ytTest: (v) => (v === 'ok' ? null : ({ config: 'Ajoute au moins une chaîne et un salon, puis enregistre.', channel: 'Le salon choisi est introuvable.', novideo: "Cette chaîne n'a encore aucune vidéo." }[v] || `Test impossible : ${v}`)),
+    kickTest: (v) => (v === 'ok' ? null : ({ config: 'Choisis un salon pour Kick, puis enregistre.', channel: 'Le salon choisi est introuvable.' }[v] || `Test impossible : ${v}`)),
     storeTest: (v) => (v === 'ok' ? null : ({ config: 'Choisis au moins une boutique et un salon, puis enregistre.', channel: 'Le salon choisi est introuvable.', nogames: "Aucun jeu gratuit en ce moment (ou boutique injoignable)." }[v] || `Test impossible : ${v}`)),
   };
 

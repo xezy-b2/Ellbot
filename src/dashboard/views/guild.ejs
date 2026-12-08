@@ -22,6 +22,7 @@
   const lb = conf?.monthlyLeaderboard || {};
   const tk = ticketConfig || {};
   const tw = conf?.social?.twitch || {};
+  const kk = conf?.social?.kick || {};
   const yt = conf?.social?.youtube || {};
   const st = conf?.social?.store || {};
   const bd = conf?.birthdays || {};
@@ -46,7 +47,7 @@
     { tab: 'rr',          icon: '🧩', name: 'Rôles réaction',     on: panels.length > 0, desc: `${panels.length} panneau(x) configuré(s).` },
     { tab: 'commands',    icon: '💬', name: 'Commandes perso',    on: cmds.length > 0,   desc: `${cmds.length} commande(s) avec le préfixe !` },
     { tab: 'recurring',   icon: '🔁', name: 'Messages récurrents', on: recs.length > 0,  desc: `${recs.length} message(s) planifié(s).` },
-    { tab: 'social',      icon: '📣', name: 'Notifications',      on: !!(tw.enabled || yt.enabled || st.enabled), desc: 'Lives Twitch, vidéos YouTube, jeux gratuits.' },
+    { tab: 'social',      icon: '📣', name: 'Notifications',      on: !!(tw.enabled || kk.enabled || yt.enabled || st.enabled), desc: 'Lives Twitch et Kick, vidéos YouTube, jeux gratuits.' },
     { tab: 'logs',        icon: '📜', name: 'Logs',               on: !!logs.enabled,    desc: 'Arrivées, messages, sanctions.' },
     { tab: 'automod',     icon: '🛡️', name: 'Auto-modération',    on: !!am.enabled,      desc: 'Mots interdits, liens, spam.' },
   ];
@@ -608,7 +609,7 @@
   <!-- ===== Twitch ===== -->
   <section class="panel" id="panel-social">
     <div class="panel-head">
-      <div><h1>📣 Notifications</h1><p>Annonce automatique des lives Twitch, des nouvelles vidéos YouTube et des jeux gratuits.</p></div>
+      <div><h1>📣 Notifications</h1><p>Annonce automatique des lives Twitch et Kick, des nouvelles vidéos YouTube et des jeux gratuits.</p></div>
     </div>
     <div class="stack" style="max-width:860px">
     <form class="card" id="socialForm" method="post" action="/dashboard/<%= guild.id %>/social/save">
@@ -629,6 +630,25 @@
       </div>
     </form>
     <form id="social-test-form" method="post" action="/dashboard/<%= guild.id %>/social/test"></form>
+
+    <form class="card" method="post" action="/dashboard/<%= guild.id %>/social/kick/save">
+      <div class="card-head"><div><h2>🟢 Kick</h2><p>Vérifié toutes les 2 minutes · 5 annonces max par streamer et par jour</p></div><span class="chip <%= kk.enabled ? 'on' : '' %>"><%= kk.enabled ? 'Actif' : 'Inactif' %></span></div>
+      <div class="card-body stack">
+        <label class="toggle-row"><span class="toggle-text"><strong>Activer les annonces Kick</strong></span><input type="checkbox" class="switch" name="kick_enabled" value="on" <%= checked(kk.enabled) %> /></label>
+        <div class="field"><label>Streamers suivis</label><input type="text" name="kick_usernames" placeholder="streamer1, https://kick.com/streamer2" value="<%= (kk.usernames || []).join(', ') %>" /><span class="hint">Pseudos Kick ou liens <code>kick.com/…</code>, séparés par des virgules.</span></div>
+        <div class="form-grid">
+          <div class="field"><label>Salon d'annonce</label><select name="kick_channelId"><%- channelOptions(kk.channelId) %></select></div>
+          <div class="field"><label>Couleur de l'embed</label><input type="color" name="kick_embedColor" value="<%= kk.embedColor || '#53FC18' %>" /></div>
+        </div>
+        <div class="field"><label>Message au-dessus de l'annonce</label><textarea name="kick_message" maxlength="1500" placeholder="<@&ID_du_rôle> {streamer} est en live sur Kick !"><%= kk.message || '' %></textarea><span class="hint">Variables : <code>{streamer}</code> <code>{title}</code> <code>{category}</code> · rôle à pinger : <code>&lt;@&amp;ID_du_rôle&gt;</code></span></div>
+        <label class="toggle-row"><span class="toggle-text"><strong>Mentionner @everyone</strong></span><input type="checkbox" class="switch" name="kick_pingEveryone" value="on" <%= checked(kk.pingEveryone) %> /></label>
+        <div class="actions">
+          <button class="btn btn-ghost" type="submit" form="kick-test-form">Envoyer un test</button>
+          <button class="btn" type="submit">Enregistrer</button>
+        </div>
+      </div>
+    </form>
+    <form id="kick-test-form" method="post" action="/dashboard/<%= guild.id %>/social/kick/test"></form>
 
     <form class="card" method="post" action="/dashboard/<%= guild.id %>/social/youtube/save">
       <div class="card-head"><div><h2>🔴 YouTube</h2><p>Vérifié toutes les 5 minutes · les vidéos déjà en ligne au moment de l'ajout ne sont pas annoncées</p></div><span class="chip <%= yt.enabled ? 'on' : '' %>"><%= yt.enabled ? 'Actif' : 'Inactif' %></span></div>

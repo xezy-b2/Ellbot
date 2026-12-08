@@ -167,6 +167,14 @@ const SocialSchema = new mongoose.Schema({
     embedColor: { type: String, default: '#5865F2' },
     pingEveryone: { type: Boolean, default: false },
   },
+  kick: {
+    enabled: { type: Boolean, default: false },
+    usernames: { type: [String], default: [] },   // slugs Kick (kick.com/<slug>)
+    channelId: { type: String, default: '' },
+    message: { type: String, default: '' },
+    embedColor: { type: String, default: '#53FC18' },
+    pingEveryone: { type: Boolean, default: false },
+  },
   youtube: {
     enabled: { type: Boolean, default: false },
     channelId: { type: String, default: '' },  // salon Discord d'annonce

@@ -24,6 +24,7 @@ import { normalizeRewards } from '../features/levelRoles.js';
 import { resolveYouTubeChannel } from '../utils/youtube.js';
 import { sendYouTubeTest } from '../jobs/socialNotifier.js';
 import { sendFreeGamesTest } from '../jobs/freeGames.js';
+import { sendKickTest, normalizeKickSlug } from '../jobs/kickNotifier.js';
 import { upcomingBirthdays, formatDate } from '../features/birthdays.js';
 import { DATA_DIR, UPLOADS_DIR } from '../paths.js';
 
@@ -848,6 +849,34 @@ app.post('/dashboard/:guildId/social/save', async (req, res) => {
 
   if (wantsJson(req)) return res.json({ status: 'ok' });
   return res.redirect(`/dashboard/${guildId}?success=true#social`);
+});
+
+// ------------ KICK ------------
+app.post('/dashboard/:guildId/social/kick/save', async (req, res) => {
+  const guildId = req.guild.id;
+  const b = req.body || {};
+  const usernames = String(b.kick_usernames || '').split(/[\s,]+/).map(normalizeKickSlug).filter(Boolean);
+  await GuildConfig.findOneAndUpdate(
+    { guildId },
+    {
+      $set: {
+        'social.kick.enabled': onToBool(b.kick_enabled),
+        'social.kick.channelId': snowflakeOrEmpty(b.kick_channelId),
+        'social.kick.pingEveryone': onToBool(b.kick_pingEveryone),
+        'social.kick.usernames': [...new Set(usernames)].slice(0, 25),
+        'social.kick.message': str(b.kick_message, 1500),
+        'social.kick.embedColor': hexColor(b.kick_embedColor, '#53FC18'),
+      }
+    },
+    { upsert: true }
+  );
+  res.redirect(`/dashboard/${guildId}?saved=1#social`);
+});
+
+app.post('/dashboard/:guildId/social/kick/test', async (req, res) => {
+  const conf = await GuildConfig.findOne({ guildId: req.guild.id }).lean();
+  const r = await sendKickTest(req.guild, conf).catch(e => ({ ok: false, error: e.message }));
+  res.redirect(`/dashboard/${req.guild.id}?${new URLSearchParams(r.ok ? { kickTest: 'ok' } : { kickTest: r.error })}#social`);
 });
 
 // ------------ ANNIVERSAIRES ------------
