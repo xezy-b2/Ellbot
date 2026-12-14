@@ -90,6 +90,7 @@
     </div>
 
     <button class="nav-item" data-tab="overview"><span class="nav-icon">🏠</span>Vue d'ensemble</button>
+    <button class="nav-item" data-tab="stats"><span class="nav-icon">📊</span>Statistiques</button>
     <% navGroups.forEach(([label, tabs]) => { %>
       <div class="nav-group"><%= label %></div>
       <% tabs.forEach(t => { const m = byTab[t]; %>
@@ -129,6 +130,40 @@
           <p><%= m.desc %></p>
         </button>
       <% }) %>
+    </div>
+  </section>
+
+  <!-- ===== Statistiques ===== -->
+  <section class="panel" id="panel-stats">
+    <div class="panel-head">
+      <div><h1>📊 Statistiques</h1><p>Activité du serveur, enregistrée jour par jour (heure de Paris). Les bots ne sont pas comptés.</p></div>
+      <div class="segmented" role="radiogroup" aria-label="Période">
+        <label><input type="radio" name="stats_range" value="7" /><span>7 jours</span></label>
+        <label><input type="radio" name="stats_range" value="30" checked /><span>30 jours</span></label>
+        <label><input type="radio" name="stats_range" value="90" /><span>90 jours</span></label>
+      </div>
+    </div>
+    <div id="stats-root">
+      <div class="empty" id="stats-loading">Chargement des statistiques…</div>
+      <div id="stats-content" hidden>
+        <p class="hint" id="stats-since" hidden></p>
+        <div class="stats" id="stats-kpis"></div>
+        <div class="stack">
+          <div class="card"><div class="card-head"><div><h2>💬 Messages par jour</h2><p id="stats-msg-sub"></p></div></div><div class="card-body"><div class="chart" id="chart-messages"></div></div></div>
+          <div class="card"><div class="card-head"><div><h2>👥 Arrivées et départs</h2><p id="stats-mem-sub"></p></div>
+            <div class="legend"><span><i style="background:var(--viz-1)"></i>Arrivées</span><span><i style="background:var(--viz-2)"></i>Départs</span></div></div>
+            <div class="card-body"><div class="chart" id="chart-members"></div></div></div>
+          <div class="form-grid">
+            <div class="card"><div class="card-head"><div><h2>🕒 Heures les plus actives</h2><p>Messages par heure de la journée</p></div></div><div class="card-body"><div class="chart chart-sm" id="chart-hours"></div></div></div>
+            <div class="card"><div class="card-head"><div><h2>🔊 Vocal</h2><p id="stats-voice-sub"></p></div></div><div class="card-body"><div class="rank" id="rank-voice"></div></div></div>
+          </div>
+          <div class="form-grid">
+            <div class="card"><div class="card-head"><div><h2>🏆 Membres les plus actifs</h2><p>Messages sur la période</p></div></div><div class="card-body"><div class="rank" id="rank-users"></div></div></div>
+            <div class="card"><div class="card-head"><div><h2># Salons les plus actifs</h2><p>Messages sur la période</p></div></div><div class="card-body"><div class="rank" id="rank-channels"></div></div></div>
+          </div>
+          <details class="card stats-table"><summary class="card-head"><div><h2>📋 Détail jour par jour</h2><p>Les mêmes chiffres sous forme de tableau</p></div></summary><div class="card-body" id="stats-table"></div></details>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -785,6 +820,7 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script id="page-data" type="application/json"><%- JSON.stringify(pageData).replace(/</g, '\\u003c') %></script>
-<script src="/static/guild.js?v=2"></script>
+<script src="/static/guild.js?v=3"></script>
+<script src="/static/stats.js?v=1"></script>
 </body>
 </html>

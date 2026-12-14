@@ -25,6 +25,7 @@ import { resolveYouTubeChannel } from '../utils/youtube.js';
 import { sendYouTubeTest } from '../jobs/socialNotifier.js';
 import { sendFreeGamesTest } from '../jobs/freeGames.js';
 import { sendKickTest, normalizeKickSlug } from '../jobs/kickNotifier.js';
+import { getGuildStats } from '../features/stats.js';
 import { upcomingBirthdays, formatDate } from '../features/birthdays.js';
 import { DATA_DIR, UPLOADS_DIR } from '../paths.js';
 
@@ -1026,6 +1027,28 @@ app.post('/dashboard/:guildId/social/test', async (req, res) => {
     console.log('[SOCIAL TEST] send err', e?.message || e);
     return res.redirect(`/dashboard/${guild.id}?socialTest=error#social`);
   }
+});
+
+// ------------ STATISTIQUES (chargées à l'ouverture de l'onglet) ------------
+app.get('/dashboard/:guildId/stats.json', async (req, res) => {
+  const guild = req.guild;
+  const resolveNames = async ({ channels, users }) => {
+    const out = { channels: {}, users: {} };
+    for (const id of channels) {
+      const c = guild.channels.cache.get(id);
+      if (c) out.channels[id] = c.name;
+    }
+    const missing = users.filter(id => !guild.members.cache.has(id));
+    if (missing.length) await guild.members.fetch({ user: missing }).catch(() => null);
+    for (const id of users) {
+      const m = guild.members.cache.get(id);
+      if (m) out.users[id] = m.displayName || m.user.username;
+    }
+    return out;
+  };
+  const data = await getGuildStats(guild.id, resolveNames);
+  res.set('Cache-Control', 'no-store');
+  res.json({ ...data, memberCount: guild.memberCount || 0 });
 });
 
 // ------------ Page de configuration d'un serveur ------------

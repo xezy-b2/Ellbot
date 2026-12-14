@@ -21,6 +21,7 @@ import { handleAutomod } from './features/automod.js';
 import { syncLevelRoles } from './features/levelRoles.js';
 import { reportError, reportInfo } from './utils/alerts.js';
 import { getGuildConfig } from './utils/configCache.js';
+import { startStats, recordMessage } from './features/stats.js';
 
 const XP_COOLDOWN = 60;
 const XP_PER_MESSAGE = 3;
@@ -69,6 +70,7 @@ client.once(Events.ClientReady, async () => {
   await startDashboard(client);
   await registerApplicationCommands(client);
   startSchedulers(client);
+  startStats(client);
   reportInfo('✅ Bot démarré', `Connecté en tant que **${client.user.tag}** sur ${client.guilds.cache.size} serveur(s).`);
 });
 
@@ -215,6 +217,9 @@ function isBotAdmin(userId) {
 client.on(Events.MessageCreate, async (message) => {
   try {
     if (message.author.bot || !message.guild) return;
+
+    // Statistiques (compteurs en mémoire, écrits en base une fois par minute)
+    recordMessage(message);
 
     if (ID_SALON_POOP && message.channel.id === ID_SALON_POOP) {
       if (message.content.trim() !== '💩') {
