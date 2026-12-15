@@ -11,8 +11,8 @@ import {
  *  /pendu difficulte:…       → facile (8 erreurs, mots courts) · normal (6) · difficile (6, mots longs)
  *  /pendu mot:…              → tu choisis le mot et les autres le cherchent (tu ne peux pas jouer)
  *
- * Les lettres se choisissent dans deux menus (A–M et N–Z), car Discord limite un message
- * à 25 boutons. Le bouton « Proposer le mot » ouvre une fenêtre pour tenter le mot entier
+ * On joue en tapant une lettre dans le salon (ou en répondant au message avec le mot entier).
+ * Deux menus (A–M et N–Z) servent d'alternative, pratique sur mobile. Le bouton « Proposer le mot » ouvre une fenêtre pour tenter le mot entier
  * (une mauvaise réponse coûte une vie). Les parties sont gardées en mémoire : elles s'arrêtent
  * après 10 minutes sans action, ou si le bot redémarre.
  */
@@ -99,7 +99,7 @@ export function buildEmbed(g) {
   if (g.state === 'won') header = `🎉 **Bravo ${g.winnerId ? `<@${g.winnerId}>` : ''} !** Le mot était **${g.word}**.`;
   else if (g.state === 'lost') header = `💀 **Perdu !** Le mot était **${g.word}**.`;
   else if (g.state === 'stopped') header = `⏹️ Partie arrêtée${g.stopReason ? ` (${g.stopReason})` : ''}. Le mot était **${g.word}**.`;
-  else header = g.solo ? `Partie solo de <@${g.ownerId}>.` : g.customBy ? `Mot choisi par <@${g.customBy}> : à vous de le trouver !` : 'Tout le monde peut jouer : choisissez une lettre dans les menus.';
+  else header = g.solo ? `Partie solo de <@${g.ownerId}> : tape une lettre dans le salon (ou utilise les menus).` : g.customBy ? `Mot choisi par <@${g.customBy}> : tapez une lettre dans le salon pour le trouver !` : 'Tout le monde peut jouer : **tapez une lettre** dans le salon (ou utilisez les menus).';
 
   const embed = new EmbedBuilder()
     .setColor(color)
@@ -117,7 +117,7 @@ export function buildEmbed(g) {
   const top = [...g.scores.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
   if (top.length && !g.solo) embed.addFields({ name: 'Joueurs', value: top.map(([id, n]) => `<@${id}> · ${n} lettre${n > 1 ? 's' : ''}`).join('\n') });
 
-  embed.setFooter({ text: g.state === 'playing' ? 'La partie s\'arrête après 10 minutes sans action.' : `${g.guessed.size} lettre(s) proposée(s)` });
+  embed.setFooter({ text: g.state === 'playing' ? 'Pour proposer le mot entier : réponds à ce message ou clique sur 💡 · arrêt après 10 min sans action' : `${g.guessed.size} lettre(s) proposée(s)` });
   return embed;
 }
 
@@ -322,6 +322,48 @@ export async function handleHangmanComponent(interaction) {
     if (g.state !== 'playing') finish(g); else armTimer(g);
     return interaction.update(render(g));
   }
+}
+
+// ─── Saisie au clavier ────────────────────────────────────────────────────────
+
+/**
+ * Lettres et mots tapés dans le salon :
+ *  - un message d'une seule lettre (« e », « É ») joue cette lettre ;
+ *  - une réponse au message du jeu avec plusieurs lettres compte comme une proposition de mot.
+ * Le message du joueur est ensuite supprimé (si le bot en a le droit) pour garder le salon propre ;
+ * sinon le bot réagit ✅ / ❌.
+ * Renvoie true si le message a été utilisé par le jeu.
+ */
+export async function handleHangmanMessage(message) {
+  const messageId = busyChannels.get(message.channelId);
+  const g = messageId && games.get(messageId);
+  if (!g || g.state !== 'playing') return false;
+
+  const text = message.content.trim();
+  const isReply = message.reference?.messageId === messageId;
+  const letter = normalize(text);
+  const isSingleLetter = letter.length === 1 && isLetter(letter);
+  if (!isSingleLetter && !(isReply && text.length >= 2 && text.length <= 40)) return false;
+
+  const uid = message.author.id;
+  // joueurs non autorisés : le message est ignoré par le jeu
+  if ((g.solo && uid !== g.ownerId) || (g.customBy && uid === g.customBy)) return false;
+
+  let result;
+  if (isSingleLetter) {
+    result = playLetter(g, letter, uid);
+    if (result === 'already') { await message.react('🔁').catch(() => {}); return true; }
+  } else {
+    result = playWord(g, text, uid) === 'win' ? 'hit' : 'miss';
+  }
+
+  if (g.state !== 'playing') finish(g); else armTimer(g);
+  await g.message.edit(render(g)).catch(() => {});
+
+  const canDelete = message.channel.permissionsFor?.(message.guild.members.me)?.has(PermissionFlagsBits.ManageMessages);
+  if (canDelete) await message.delete().catch(() => {});
+  else await message.react(result === 'hit' ? '✅' : '❌').catch(() => {});
+  return true;
 }
 
 export const isHangmanInteraction = (interaction) => String(interaction.customId || '').startsWith('hm:');
