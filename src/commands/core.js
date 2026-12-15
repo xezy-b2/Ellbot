@@ -426,6 +426,7 @@ export async function handleCoreInteraction(interaction) {
                         { name: '/xp-set [membre] [montant]', value: 'Définit l\'XP d\'un membre (admin).' },
                         { name: '/xp-simulate [membre] [points]', value: 'Simule l\'ajout d\'XP sur la carte de rang.' },
                         { name: '/xp-role-rewards', value: 'Affiche la liste des rôles de récompense par niveau.' },
+                        { name: '/pendu [joueurs] [difficulte] [mot]', value: 'Lance une partie de pendu dans le salon.' },
                     )
                     .setFooter({ text: 'Voir les commandes de modération pour plus de commandes.' });
                     

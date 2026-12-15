@@ -22,6 +22,7 @@ import { syncLevelRoles } from './features/levelRoles.js';
 import { reportError, reportInfo } from './utils/alerts.js';
 import { getGuildConfig } from './utils/configCache.js';
 import { startStats, recordMessage } from './features/stats.js';
+import { handleHangmanCommand, handleHangmanComponent, isHangmanInteraction } from './features/hangman.js';
 
 const XP_COOLDOWN = 60;
 const XP_PER_MESSAGE = 3;
@@ -101,6 +102,12 @@ async function replyError(interaction, content) {
 
 client.on(Events.InteractionCreate, async (interaction) => {
   try {
+    // Pendu : menus, boutons et fenêtre « Proposer le mot » (customId en hm:…)
+    if (isHangmanInteraction(interaction)) {
+      await handleHangmanComponent(interaction);
+      return;
+    }
+
     if (interaction.isModalSubmit()) {
       await handleCoreInteraction(interaction);
       return;
@@ -108,7 +115,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
     if (interaction.isChatInputCommand()) {
       const { commandName } = interaction;
-      if (commandName === reactionRoleCommand.name) {
+      if (commandName === 'pendu') {
+        await handleHangmanCommand(interaction);
+      } else if (commandName === reactionRoleCommand.name) {
         await handleReactionRoleInteraction(interaction);
       } else if (coreCommandNames.has(commandName)) {
         await handleCoreInteraction(interaction);

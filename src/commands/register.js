@@ -1,4 +1,5 @@
 // src/commands/register.js
+import { hangmanCommand } from '../features/hangman.js';
 import { REST, Routes, SlashCommandBuilder, PermissionFlagsBits, ChannelType, InteractionContextType } from 'discord.js';
 
 export const coreCommands = [
@@ -173,7 +174,8 @@ export const reactionRoleCommand = new SlashCommandBuilder().setName('reaction-r
 const allCommands = [
   ...coreCommands,
   ...moderationCommands,
-  reactionRoleCommand
+  reactionRoleCommand,
+  hangmanCommand,
 ];
 
 export const registerApplicationCommands = async (client) => {
