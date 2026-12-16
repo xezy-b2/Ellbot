@@ -1,5 +1,6 @@
 import { Events } from 'discord.js';
 import GuildDailyStat from '../models/GuildDailyStat.js';
+import UserXP from '../models/UserXP.js';
 
 /**
  * Statistiques du serveur, enregistrées jour par jour (heure de Paris).
@@ -238,6 +239,26 @@ export async function getGuildStats(guildId, resolveNames) {
     [...ranges[n].users, ...ranges[n].voiceUsers].forEach(([id]) => ids.user.add(id));
   }
 
+  // ── Données déjà présentes en base (compteurs par membre, sans historique jour par jour) ──
+  const [totals] = await UserXP.aggregate([
+    { $match: { guildId } },
+    { $group: {
+      _id: null,
+      total: { $sum: '$totalMessages' },
+      month: { $sum: '$monthlyMessages' },
+      writers: { $sum: { $cond: [{ $gt: ['$totalMessages', 0] }, 1, 0] } },
+      first: { $min: '$createdAt' },
+    } },
+  ]);
+  const topTotal = await UserXP.find({ guildId, totalMessages: { $gt: 0 } }, { userId: 1, totalMessages: 1 }).sort({ totalMessages: -1 }).limit(10).lean();
+  const topMonth = await UserXP.find({ guildId, monthlyMessages: { $gt: 0 } }, { userId: 1, monthlyMessages: 1 }).sort({ monthlyMessages: -1 }).limit(10).lean();
+  // Premier message de chaque membre (date de création de sa fiche), regroupé par mois
+  const firstByMonth = await UserXP.aggregate([
+    { $match: { guildId, createdAt: { $exists: true } } },
+    { $group: { _id: { $dateToString: { format: '%Y-%m', date: '$createdAt', timezone: 'Europe/Paris' } }, count: { $sum: 1 } } },
+  ]);
+  [...topTotal, ...topMonth].forEach(u => ids.user.add(u.userId));
+
   const names = await resolveNames({ channels: [...ids.channel], users: [...ids.user] });
   for (const r of Object.values(ranges)) {
     r.channels = r.channels.map(([id, v]) => ({ id, name: names.channels[id] || 'salon supprimé', value: v }));
@@ -245,5 +266,27 @@ export async function getGuildStats(guildId, resolveNames) {
     r.voiceUsers = r.voiceUsers.map(([id, v]) => ({ id, name: names.users[id] || 'ancien membre', value: v }));
   }
 
-  return { since: docs.length ? docs.map(d => d.day).sort()[0] : null, series, ranges };
+  // 12 derniers mois, du plus ancien au plus récent
+  const months = [];
+  const nowMonth = parisDay().slice(0, 7);
+  let [yy, mm] = nowMonth.split('-').map(Number);
+  for (let i = 0; i < 12; i++) {
+    months.unshift(`${yy}-${String(mm).padStart(2, '0')}`);
+    if (--mm === 0) { mm = 12; yy--; }
+  }
+  const byMonth = new Map(firstByMonth.map(m => [m._id, m.count]));
+  const userName = (id) => names.users[id] || 'ancien membre';
+
+  const allTime = {
+    total: totals?.total || 0,
+    month: totals?.month || 0,
+    writers: totals?.writers || 0,
+    first: totals?.first || null,
+    topTotal: topTotal.map(u => ({ id: u.userId, name: userName(u.userId), value: u.totalMessages })),
+    topMonth: topMonth.map(u => ({ id: u.userId, name: userName(u.userId), value: u.monthlyMessages })),
+    newWriters: months.map(m => ({ month: m, count: byMonth.get(m) || 0 })),
+    olderWriters: firstByMonth.filter(m => m._id < months[0]).reduce((a, m) => a + m.count, 0),
+  };
+
+  return { since: docs.length ? docs.map(d => d.day).sort()[0] : null, series, ranges, allTime };
 }

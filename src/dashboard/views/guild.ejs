@@ -136,16 +136,26 @@
   <!-- ===== Statistiques ===== -->
   <section class="panel" id="panel-stats">
     <div class="panel-head">
-      <div><h1>📊 Statistiques</h1><p>Activité du serveur, enregistrée jour par jour (heure de Paris). Les bots ne sont pas comptés.</p></div>
-      <div class="segmented" role="radiogroup" aria-label="Période">
-        <label><input type="radio" name="stats_range" value="7" /><span>7 jours</span></label>
-        <label><input type="radio" name="stats_range" value="30" checked /><span>30 jours</span></label>
-        <label><input type="radio" name="stats_range" value="90" /><span>90 jours</span></label>
-      </div>
+      <div><h1>📊 Statistiques</h1><p>Activité du serveur : les totaux depuis le début, puis le détail jour par jour (heure de Paris). Les bots ne sont pas comptés.</p></div>
     </div>
     <div id="stats-root">
       <div class="empty" id="stats-loading">Chargement des statistiques…</div>
       <div id="stats-content" hidden>
+        <h3 class="stats-section">🗂️ Depuis le début <span>· à partir des compteurs déjà enregistrés</span></h3>
+        <div class="stats" id="alltime-kpis"></div>
+        <div class="stack" style="margin-bottom:28px">
+          <div class="form-grid">
+            <div class="card"><div class="card-head"><div><h2>🏆 Top depuis le début</h2><p>Total de messages par membre</p></div></div><div class="card-body"><div class="rank" id="rank-alltime"></div></div></div>
+            <div class="card"><div class="card-head"><div><h2>📅 Top du mois en cours</h2><p>Remis à zéro au classement mensuel</p></div></div><div class="card-body"><div class="rank" id="rank-month"></div></div></div>
+          </div>
+          <div class="card"><div class="card-head"><div><h2>🌱 Nouveaux membres actifs par mois</h2><p id="alltime-new-sub">Membres ayant envoyé leur premier message ce mois-là</p></div></div><div class="card-body"><div class="chart chart-sm" id="chart-newwriters"></div></div></div>
+        </div>
+
+        <div class="stats-section-row"><h3 class="stats-section">📈 Activité jour par jour <span>· enregistrée depuis la mise à jour</span></h3>      <div class="segmented" role="radiogroup" aria-label="Période">
+        <label><input type="radio" name="stats_range" value="7" /><span>7 jours</span></label>
+        <label><input type="radio" name="stats_range" value="30" checked /><span>30 jours</span></label>
+        <label><input type="radio" name="stats_range" value="90" /><span>90 jours</span></label>
+      </div></div>
         <p class="hint" id="stats-since" hidden></p>
         <div class="stats" id="stats-kpis"></div>
         <div class="stack">
@@ -821,6 +831,6 @@
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script id="page-data" type="application/json"><%- JSON.stringify(pageData).replace(/</g, '\\u003c') %></script>
 <script src="/static/guild.js?v=3"></script>
-<script src="/static/stats.js?v=1"></script>
+<script src="/static/stats.js?v=3"></script>
 </body>
 </html>

@@ -52,7 +52,9 @@
 
     let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img">`;
     // grille légère + axe
-    const ticks = hasNeg ? [maxUp, maxUp / 2, 0, -maxDown / 2, -maxDown] : [maxUp, maxUp * 0.75, maxUp / 2, maxUp / 4, 0];
+    // graduations entières uniquement (pas de « 12,5 » arrondi en 13)
+    const parts = (m) => (m % 4 === 0 ? [1, 0.75, 0.5, 0.25] : m % 2 === 0 ? [1, 0.5] : [1]).map(f => m * f);
+    const ticks = hasNeg ? [...parts(maxUp), 0, ...parts(maxDown).map(t => -t)] : [...parts(maxUp), 0];
     for (const t of ticks) {
       const y = base - t * scale;
       svg += `<line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}" class="${t === 0 ? 'axis' : 'grid'}"/>`;
@@ -157,6 +159,24 @@
     $('#stats-table').innerHTML = `<div class="table-wrap"><table class="table"><thead><tr><th>Jour</th><th>Messages</th><th>Membres actifs</th><th>Arrivées</th><th>Départs</th><th>Vocal</th></tr></thead><tbody>${
       [...days].reverse().map(d => `<tr><td>${esc(dayLabel(d.day, true))}</td><td>${fmt(d.messages)}</td><td>${fmt(d.active)}</td><td>${fmt(d.joins)}</td><td>${fmt(d.leaves)}</td><td>${duration(d.voice)}</td></tr>`).join('')
     }</tbody></table></div>`;
+
+    const at = data.allTime;
+    if (at) {
+      const firstTxt = at.first ? `depuis le ${new Date(at.first).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'depuis le début';
+      $('#alltime-kpis').innerHTML = [
+        kpi('Messages au total', fmt(at.total), firstTxt),
+        kpi('Messages ce mois-ci', fmt(at.month), 'compteur du classement mensuel'),
+        kpi('Membres ayant écrit', fmt(at.writers), 'au moins un message'),
+        kpi('Moyenne par membre', fmt(at.writers ? at.total / at.writers : 0), 'messages'),
+      ].join('');
+      rankList($('#rank-alltime'), at.topTotal.map((u, i) => ({ ...u, i })), ' msg');
+      rankList($('#rank-month'), at.topMonth, ' msg');
+      const monthLabel = (m, long) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('fr-FR', long ? { month: 'long', year: 'numeric' } : { month: 'short' });
+      const nw = at.newWriters.map(m => ({ v: m.count, month: m.month }));
+      $('#alltime-new-sub').textContent = `Membres ayant envoyé leur premier message ce mois-là${at.olderWriters ? ` · ${fmt(at.olderWriters)} avant` : ''}`;
+      barChart($('#chart-newwriters'), nw.map(m => monthLabel(m.month)), [{ key: 'v', color: 'var(--viz-1)', sign: 1 }], nw,
+        i => `<b>${esc(monthLabel(nw[i].month, true))}</b><br>${fmt(nw[i].v)} nouveau${nw[i].v > 1 ? 'x' : ''} membre${nw[i].v > 1 ? 's' : ''} actif${nw[i].v > 1 ? 's' : ''}`, { tickEvery: 1 });
+    }
 
     const since = $('#stats-since');
     const startIdx = data.series.length - range;
