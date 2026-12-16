@@ -1,7 +1,7 @@
 <header class="topbar">
   <a class="brand" href="/">
-    <span class="brand-logo"><% if (typeof bot !== 'undefined' && bot?.avatar) { %><img src="<%= bot.avatar %>" alt="" /><% } else { %>⚙️<% } %></span>
-    <span><%= (typeof bot !== 'undefined' && bot?.username) || 'Dashboard' %></span>
+    <span class="hanko" aria-hidden="true">改善</span>
+    <span><%= (typeof bot !== 'undefined' && bot?.username) || 'Dashboard' %><small>dashboard</small></span>
   </a>
   <div class="spacer"></div>
   <% if (user) { %>
