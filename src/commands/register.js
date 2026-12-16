@@ -60,6 +60,7 @@ new SlashCommandBuilder()
   new SlashCommandBuilder().setName('rank').setDescription('Affiche votre niveau et votre XP (Image Canvas).').addUserOption(opt => opt.setName('membre').setDescription('L\'utilisateur dont vous voulez voir le rang.').setRequired(false)),
   new SlashCommandBuilder().setName('top').setDescription('Affiche le classement des membres par XP (Image Canvas).'),
   new SlashCommandBuilder().setName('classement').setDescription('Affiche le classement des membres par messages envoyés (Image Canvas).'),
+  new SlashCommandBuilder().setName('classement-total').setDescription('Affiche le classement des messages envoyés depuis le début (Image Canvas).'),
   
   // Commande Reputation
   new SlashCommandBuilder()

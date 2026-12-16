@@ -419,6 +419,7 @@ export async function handleCoreInteraction(interaction) {
                         { name: '/rank [membre]', value: 'Affiche ton niveau et ton XP.' },
                         { name: '/top', value: 'Affiche le classement des membres (par XP total).' },
                         { name: '/classement', value: 'Affiche le classement mensuel (par messages).' },
+                        { name: '/classement-total', value: 'Affiche le classement des messages depuis le début.' },
                         { name: '/say [message]', value: 'Fait dire quelque chose au bot dans le salon actuel.' },
                         { name: '/embed [titre] [description]', value: 'Envoie un embed personnalisé.' },
                         { name: '/embed-modal', value: 'Ouvre un formulaire pour créer un embed avancé.' }, 
@@ -705,6 +706,46 @@ case 'pfc': {
                 const file = new AttachmentBuilder(imageBuffer, { name: 'leaderboard-messages.png' });
 
                 await interaction.editReply({ files: [file] });
+                break;
+            }
+
+            case 'classement-total': {
+                await interaction.deferReply();
+                const guildId = interaction.guildId;
+
+                const topUsers = await UserXP.find({ guildId, totalMessages: { $gt: 0 } })
+                    .sort({ totalMessages: -1, userId: 1 })
+                    .limit(10)
+                    .lean();
+
+                if (topUsers.length === 0) {
+                    return interaction.editReply({ content: 'Aucun message enregistré pour ce serveur pour le moment.' });
+                }
+
+                // Total du serveur et position de celui qui lance la commande
+                const [agg] = await UserXP.aggregate([
+                    { $match: { guildId } },
+                    { $group: { _id: null, total: { $sum: '$totalMessages' }, members: { $sum: { $cond: [{ $gt: ['$totalMessages', 0] }, 1, 0] } } } },
+                ]);
+                const me = await UserXP.findOne({ guildId, userId: interaction.user.id }).lean();
+                let myLine = '';
+                if (me?.totalMessages) {
+                    const ahead = await UserXP.countDocuments({ guildId, totalMessages: { $gt: me.totalMessages } });
+                    myLine = `\nTu es **#${ahead + 1}** avec **${me.totalMessages.toLocaleString('fr-FR')}** messages.`;
+                }
+
+                const imageBuffer = await generateLeaderboardCard(
+                    interaction.client,
+                    topUsers,
+                    'Classement des messages (depuis le début)',
+                    'total'
+                );
+                const file = new AttachmentBuilder(imageBuffer, { name: 'leaderboard-total.png' });
+
+                await interaction.editReply({
+                    content: `📨 **${(agg?.total || 0).toLocaleString('fr-FR')}** messages envoyés par **${agg?.members || 0}** membres depuis le début.${myLine}`,
+                    files: [file],
+                });
                 break;
             }
 

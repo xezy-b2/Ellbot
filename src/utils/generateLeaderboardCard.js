@@ -17,7 +17,7 @@ const COLOR_ACCENT = '#5865F2';
 const COLOR_TEXT = '#FFFFFF';
 const COLOR_SUBTEXT = '#B9BBBE';
 
-const MEDALS = ['🥇', '🥈', '🥉'];
+const MEDALS = ['#F5C542', '#C9CED6', '#CD7F32']; // or, argent, bronze
 
 
 /**
@@ -25,7 +25,7 @@ const MEDALS = ['🥇', '🥈', '🥉'];
  * @param {Client} client Le client Discord pour fetcher les utilisateurs.
  * @param {Array<object>} topUsers Liste des documents UserXP triés.
  * @param {string} title Titre du classement.
- * @param {'xp'|'messages'} type Indique la donnée à afficher (xp ou monthlyMessages).
+ * @param {'xp'|'messages'|'total'} type Donnée affichée : xp, monthlyMessages ou totalMessages.
  * @param {string | null} backgroundUrl URL de l'image de fond personnalisée. <-- NOUVEAU PARAMÈTRE
  * @returns {Buffer} Le buffer de l'image générée.
  */
@@ -100,6 +100,9 @@ export default async function generateLeaderboardCard(client, topUsers, title, t
         } else if (type === 'messages') {
             valueText = `${(userDoc.monthlyMessages || 0).toLocaleString('fr-FR')} messages`;
             subText = userDoc.totalMessages ? `Total: ${userDoc.totalMessages.toLocaleString('fr-FR')} messages` : '';
+        } else if (type === 'total') {
+            valueText = `${(userDoc.totalMessages || 0).toLocaleString('fr-FR')} messages`;
+            subText = `Ce mois-ci : ${(userDoc.monthlyMessages || 0).toLocaleString('fr-FR')}`;
         }
 
         // AVANT : si l'utilisateur n'existait plus, l'objet de secours n'avait pas
@@ -116,10 +119,27 @@ export default async function generateLeaderboardCard(client, topUsers, title, t
 
         // --- B. Rang et Médaille ---
         const rankX = PADDING + 10;
-        ctx.fillStyle = MEDALS[i] ? COLOR_TEXT : COLOR_SUBTEXT;
-        ctx.font = `24px ${FONT_FAMILY}, sans-serif`;
-        ctx.textAlign = 'left';
-        ctx.fillText(MEDALS[i] || `#${rank}`, rankX, y + 45);
+        if (MEDALS[i]) {
+            // Les emojis 🥇🥈🥉 ne s'affichent pas en couleur avec la police du serveur :
+            // on dessine une médaille (disque or / argent / bronze avec le rang)
+            const cx = rankX + 22, cy = y + ITEM_HEIGHT / 2, r = 20;
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.fillStyle = MEDALS[i];
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
+            ctx.stroke();
+            ctx.fillStyle = '#2C2F33';
+            ctx.font = `bold 22px ${FONT_FAMILY}, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillText(String(rank), cx, cy + 8);
+        } else {
+            ctx.fillStyle = COLOR_SUBTEXT;
+            ctx.font = `24px ${FONT_FAMILY}, sans-serif`;
+            ctx.textAlign = 'left';
+            ctx.fillText(`#${rank}`, rankX, y + 45);
+        }
 
 
         // --- C. Avatar (avec masquage circulaire) ---
