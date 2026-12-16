@@ -1,7 +1,6 @@
 <header class="topbar">
   <a class="brand" href="/">
-    <span class="hanko" aria-hidden="true">改善</span>
-    <span><%= (typeof bot !== 'undefined' && bot?.username) || 'Dashboard' %><small>dashboard</small></span>
+    <span><%= (typeof bot !== 'undefined' && bot?.username) || 'Dashboard' %></span><sup class="iris-text">dash</sup>
   </a>
   <div class="spacer"></div>
   <% if (user) { %>

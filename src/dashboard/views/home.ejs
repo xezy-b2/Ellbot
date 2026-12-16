@@ -6,51 +6,44 @@
 <body>
   <%- include('partials/topbar') %>
 
-  <main class="page">
+  <main class="page" style="max-width:1240px">
     <section class="hero">
       <div>
-        <div class="eyebrow">改善 · Kaizen</div>
-        <h1>Un serveur Discord qui s'améliore <span>un peu chaque jour.</span></h1>
-        <p class="lead">Accueil, XP, tickets, rôles, notifications de lives, statistiques et modération : tout se règle ici, simplement, serveur par serveur.</p>
-        <div class="inline">
-          <% if (!user) { %>
-            <a class="btn btn-lg" href="/auth/discord">Se connecter avec Discord</a>
-          <% } else { %>
-            <a class="btn btn-lg" href="/dashboard">Choisir un serveur</a>
-          <% } %>
-        </div>
-        <p class="hint" style="margin-top:16px">Seuls les administrateurs d'un serveur peuvent le configurer.</p>
+        <p class="muted" style="font-size:15px;margin-bottom:10px">Dashboard · <%= (typeof bot !== 'undefined' && bot?.username) || 'Bot' %></p>
+        <h1>Ton serveur Discord,<br><span>un peu mieux chaque jour.</span></h1>
       </div>
 
-      <div class="enso" aria-hidden="true">
-        <svg viewBox="0 0 400 400">
-          <defs>
-            <filter id="brush" x="-10%" y="-10%" width="120%" height="120%">
-              <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="7" />
-              <feDisplacementMap in="SourceGraphic" scale="9" />
-            </filter>
-          </defs>
-          <circle cx="200" cy="200" r="150" fill="none" stroke="#1d1a16" stroke-width="22" stroke-linecap="round"
-                  stroke-dasharray="860 120" transform="rotate(-62 200 200)" filter="url(#brush)" opacity=".92" />
-          <circle cx="200" cy="200" r="150" fill="none" stroke="#1d1a16" stroke-width="7" stroke-linecap="round"
-                  stroke-dasharray="300 700" transform="rotate(150 200 200)" filter="url(#brush)" opacity=".5" />
-        </svg>
-        <span class="hanko lg" style="position:absolute">改善</span>
-        <span class="vertical hero-side">少しずつ、良くする</span>
+      <div class="hero-banner">
+        <p class="lead">Accueil, XP, tickets, rôles, lives Twitch et Kick, statistiques, Wrapped et modération : tout se règle ici, serveur par serveur.</p>
+        <div class="glass" style="width:min(340px,100%)">
+          <div class="eyebrow iris-text">Prochaine étape</div>
+          <% if (!user) { %>
+            <h2>Se connecter</h2>
+            <p>Avec ton compte Discord. Seuls les administrateurs peuvent configurer un serveur.</p>
+            <a class="btn btn-lg" style="width:100%;justify-content:space-between" href="/auth/discord">Connexion Discord <span class="check"><%- include('partials/icon', { name: 'arrow' }) %></span></a>
+          <% } else { %>
+            <h2>Choisir un serveur</h2>
+            <p>Connecté en tant que <%= user.global_name || user.username %>.</p>
+            <a class="btn btn-lg" style="width:100%;justify-content:space-between" href="/dashboard">Mes serveurs <span class="check"><%- include('partials/icon', { name: 'arrow' }) %></span></a>
+          <% } %>
+        </div>
       </div>
     </section>
 
-    <div class="section-title"><h2>Ce que fait le bot</h2><span class="vertical">機能</span></div>
     <section class="features">
-      <div class="feature"><div class="icon">迎</div><h2>Accueil & départs</h2><p>Messages personnalisés avec image générée, avatar et variables.</p></div>
-      <div class="feature"><div class="icon">級</div><h2>XP & classements</h2><p>Niveaux, cartes de rang, rôles par niveau et top du mois.</p></div>
-      <div class="feature"><div class="icon">票</div><h2>Tickets</h2><p>Motifs, prise en charge et transcription à la fermeture.</p></div>
-      <div class="feature"><div class="icon">役</div><h2>Rôles réaction</h2><p>Boutons ou menu déroulant, un ou plusieurs rôles au choix.</p></div>
-      <div class="feature"><div class="icon">報</div><h2>Notifications</h2><p>Lives Twitch et Kick, vidéos YouTube et jeux gratuits.</p></div>
-      <div class="feature"><div class="icon">巡</div><h2>Messages récurrents</h2><p>Annonces planifiées, avec boutons et envoi immédiat.</p></div>
-      <div class="feature"><div class="icon">統</div><h2>Statistiques & Wrapped</h2><p>Activité jour par jour, bilan annuel et cartes /wrapped.</p></div>
-      <div class="feature"><div class="icon">遊</div><h2>Jeux</h2><p>Pendu dans le salon, anniversaires et classements en image.</p></div>
-      <div class="feature"><div class="icon">守</div><h2>Modération</h2><p>Logs détaillés, mots interdits, anti-liens et anti-spam.</p></div>
+      <% [
+        ['hand', 'Accueil & départs', 'Messages personnalisés avec image générée, avatar et variables.'],
+        ['star', 'XP & classements', 'Niveaux, cartes de rang, rôles par niveau et top du mois.'],
+        ['ticket', 'Tickets', 'Motifs, prise en charge et transcription à la fermeture.'],
+        ['tag', 'Rôles réaction', 'Boutons ou menu déroulant, un ou plusieurs rôles au choix.'],
+        ['bell', 'Notifications', 'Lives Twitch et Kick, vidéos YouTube et jeux gratuits.'],
+        ['repeat', 'Messages récurrents', 'Annonces planifiées, avec boutons et envoi immédiat.'],
+        ['chart', 'Statistiques', 'Activité jour par jour, tops et bilan de l\'année.'],
+        ['gift', 'Wrapped', 'L\'année de chaque membre en cartes, avec /wrapped.'],
+        ['shield', 'Modération', 'Logs détaillés, mots interdits, anti-liens et anti-spam.'],
+      ].forEach(([ic, t, d]) => { %>
+        <div class="feature"><div class="icon"><%- include('partials/icon', { name: ic }) %></div><h2><%= t %></h2><p><%= d %></p></div>
+      <% }) %>
     </section>
   </main>
 </body>

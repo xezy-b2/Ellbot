@@ -9,7 +9,7 @@
   <main class="page">
     <div class="page-head">
       <div>
-        <div class="eyebrow">選択 · Choisir</div>
+        <p class="muted" style="font-size:15px;margin-bottom:8px">Choisir un serveur</p>
         <h1>Tes serveurs</h1>
         <p>Les serveurs où tu es administrateur et où le bot est présent.</p>
       </div>
@@ -24,10 +24,9 @@
       </div>
     <% } else { %>
       <ul class="server-grid">
-        <% list.forEach((g, i) => { %>
+        <% list.forEach(g => { %>
           <li class="server-card">
             <div class="server-id">
-              <span class="num"><%= String(i + 1).padStart(2, '0') %></span>
               <% if (g.icon) { %>
                 <img class="server-icon" src="https://cdn.discordapp.com/icons/<%= g.id %>/<%= g.icon %>.png?size=128" alt="" />
               <% } else { %>
@@ -38,7 +37,7 @@
                 <span class="hint mono"><%= g.id %></span>
               </div>
             </div>
-            <a class="btn" href="/dashboard/<%= g.id %>">Configurer →</a>
+            <a class="btn btn-block" style="justify-content:space-between;padding-right:5px" href="/dashboard/<%= g.id %>">Configurer <span class="check" style="width:32px;height:32px"><%- include('partials/icon', { name: 'arrow' }) %></span></a>
           </li>
         <% }) %>
       </ul>

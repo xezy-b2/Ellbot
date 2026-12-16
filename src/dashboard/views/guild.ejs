@@ -38,20 +38,36 @@
   const userAvatar = user?.avatar ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=64` : 'https://cdn.discordapp.com/embed/avatars/0.png';
 
   const modules = [
-    { kanji: '迎', tab: 'welcome',     icon: '👋', name: 'Accueil',            on: !!w.enabled,       desc: 'Message et image quand un membre arrive.' },
-    { kanji: '去', tab: 'goodbye',     icon: '🚪', name: 'Départ',             on: !!gb.enabled,      desc: 'Message quand un membre quitte le serveur.' },
-    { kanji: '級', tab: 'xp',          icon: '⭐', name: 'XP & niveaux',       on: !!xp.enabled,      desc: 'XP par message, cartes de rang, annonces.' },
-    { kanji: '順', tab: 'leaderboard', icon: '🏆', name: 'Classement du mois', on: !!lb.enabled,      desc: 'Top du mois et rôles de récompense.' },
-    { kanji: '誕', tab: 'birthdays',   icon: '🎂', name: 'Anniversaires',      on: !!bd.enabled,      desc: 'Message et rôle le jour J.' },
-    { kanji: '票', tab: 'tickets',     icon: '📩', name: 'Tickets',            on: !!tk.enabled,      desc: 'Support privé avec transcription.' },
-    { kanji: '役', tab: 'rr',          icon: '🧩', name: 'Rôles réaction',     on: panels.length > 0, desc: `${panels.length} panneau(x) configuré(s).` },
-    { kanji: '令', tab: 'commands',    icon: '💬', name: 'Commandes perso',    on: cmds.length > 0,   desc: `${cmds.length} commande(s) avec le préfixe !` },
-    { kanji: '巡', tab: 'recurring',   icon: '🔁', name: 'Messages récurrents', on: recs.length > 0,  desc: `${recs.length} message(s) planifié(s).` },
-    { kanji: '報', tab: 'social',      icon: '📣', name: 'Notifications',      on: !!(tw.enabled || kk.enabled || yt.enabled || st.enabled), desc: 'Lives Twitch et Kick, vidéos YouTube, jeux gratuits.' },
-    { kanji: '記', tab: 'logs',        icon: '📜', name: 'Logs',               on: !!logs.enabled,    desc: 'Arrivées, messages, sanctions.' },
-    { kanji: '守', tab: 'automod',     icon: '🛡️', name: 'Auto-modération',    on: !!am.enabled,      desc: 'Mots interdits, liens, spam.' },
+    { ic: 'hand', tab: 'welcome',     icon: '👋', name: 'Accueil',            on: !!w.enabled,       desc: 'Message et image quand un membre arrive.' },
+    { ic: 'door', tab: 'goodbye',     icon: '🚪', name: 'Départ',             on: !!gb.enabled,      desc: 'Message quand un membre quitte le serveur.' },
+    { ic: 'star', tab: 'xp',          icon: '⭐', name: 'XP & niveaux',       on: !!xp.enabled,      desc: 'XP par message, cartes de rang, annonces.' },
+    { ic: 'trophy', tab: 'leaderboard', icon: '🏆', name: 'Classement du mois', on: !!lb.enabled,      desc: 'Top du mois et rôles de récompense.' },
+    { ic: 'cake', tab: 'birthdays',   icon: '🎂', name: 'Anniversaires',      on: !!bd.enabled,      desc: 'Message et rôle le jour J.' },
+    { ic: 'ticket', tab: 'tickets',     icon: '📩', name: 'Tickets',            on: !!tk.enabled,      desc: 'Support privé avec transcription.' },
+    { ic: 'tag', tab: 'rr',          icon: '🧩', name: 'Rôles réaction',     on: panels.length > 0, desc: `${panels.length} panneau(x) configuré(s).` },
+    { ic: 'terminal', tab: 'commands',    icon: '💬', name: 'Commandes perso',    on: cmds.length > 0,   desc: `${cmds.length} commande(s) avec le préfixe !` },
+    { ic: 'repeat', tab: 'recurring',   icon: '🔁', name: 'Messages récurrents', on: recs.length > 0,  desc: `${recs.length} message(s) planifié(s).` },
+    { ic: 'bell', tab: 'social',      icon: '📣', name: 'Notifications',      on: !!(tw.enabled || kk.enabled || yt.enabled || st.enabled), desc: 'Lives Twitch et Kick, vidéos YouTube, jeux gratuits.' },
+    { ic: 'scroll', tab: 'logs',        icon: '📜', name: 'Logs',               on: !!logs.enabled,    desc: 'Arrivées, messages, sanctions.' },
+    { ic: 'shield', tab: 'automod',     icon: '🛡️', name: 'Auto-modération',    on: !!am.enabled,      desc: 'Mots interdits, liens, spam.' },
   ];
   const byTab = Object.fromEntries(modules.map(m => [m.tab, m]));
+  const activeCount = modules.filter(m => m.on).length;
+  const nextModule = modules.find(m => !m.on) || null;
+  const suggestions = [
+    !w.enabled && { tab: 'welcome', text: '<b>Aucun message d\'accueil.</b> Les nouveaux membres arrivent sans un mot : activer « Accueil » ?' },
+    !logs.enabled && { tab: 'logs', text: '<b>Les logs sont coupés.</b> Messages supprimés et modifiés ne sont pas gardés : les activer ?' },
+    !am.enabled && { tab: 'automod', text: '<b>Pas d\'auto-modération.</b> Filtrer les liens et le spam automatiquement ?' },
+    !xp.enabled && { tab: 'xp', text: '<b>L\'XP est désactivée.</b> Récompenser les membres actifs avec des niveaux ?' },
+  ].filter(Boolean).slice(0, 2);
+  const nowParis = new Date();
+  const todayLabel = nowParis.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' });
+  const hourParis = Number(nowParis.toLocaleString('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Paris' }));
+  const hello = hourParis >= 18 || hourParis < 5 ? 'Bonsoir' : 'Bonjour';
+  const firstName = user?.global_name || user?.username || '';
+  const yearNow = Number(nowParis.toLocaleString('en-CA', { year: 'numeric', timeZone: 'Europe/Paris' }));
+  const segColors = ['#6d7cff', '#63d3f2', '#8fb8ff', '#b6a1ff', '#d9a3f0', '#f39bc7', '#f6a1a0', '#f6a96b', '#f5c07a', '#e7d38c', '#a8e0b5', '#7fd6d0'];
+  const icon = (name) => include('partials/icon', { name });
   const navGroups = [
     ['Membres', ['welcome', 'goodbye', 'xp', 'leaderboard', 'birthdays']],
     ['Outils', ['tickets', 'rr', 'commands', 'recurring']],
@@ -80,6 +96,7 @@
 
   <!-- ================= SIDEBAR ================= -->
   <aside class="sidebar">
+    <a class="logo" href="/"><%= (typeof bot !== 'undefined' && bot?.username) || 'Ellbot' %><sup class="iris-text">dash</sup></a>
     <a class="back" href="/dashboard">← Mes serveurs</a>
     <div class="guild-head">
       <% if (guildIcon) { %><img class="server-icon" src="<%= guildIcon %>" alt="" /><% } else { %><span class="server-icon"><%= initials %></span><% } %>
@@ -89,14 +106,20 @@
       </div>
     </div>
 
-    <button class="nav-item" data-tab="overview"><span class="nav-icon">概</span>Vue d'ensemble</button>
-    <button class="nav-item" data-tab="stats"><span class="nav-icon">統</span>Statistiques</button>
+    <button class="nav-item" data-tab="overview"><span class="nav-icon"><%- icon('sun') %></span>Aujourd'hui</button>
+    <button class="nav-item" data-tab="stats"><span class="nav-icon"><%- icon('chart') %></span>Statistiques</button>
     <% navGroups.forEach(([label, tabs]) => { %>
       <div class="nav-group"><%= label %></div>
       <% tabs.forEach(t => { const m = byTab[t]; %>
-        <button class="nav-item" data-tab="<%= t %>"><span class="nav-icon"><%= m.kanji %></span><%= m.name %><span class="dot <%= m.on ? 'on' : '' %>"></span></button>
+        <button class="nav-item" data-tab="<%= t %>"><span class="nav-icon"><%- icon(m.ic) %></span><%= m.name %><span class="dot <%= m.on ? 'on' : '' %>"></span></button>
       <% }) %>
     <% }) %>
+
+    <div class="side-card">
+      <span class="eyebrow iris-text">Wrapped <%= yearNow %></span>
+      <strong>Ton année se prépare</strong>
+      <button class="btn btn-sm" type="button" data-goto="stats">Voir les stats</button>
+    </div>
 
     <div class="sidebar-foot">
       <img class="avatar" src="<%= userAvatar %>" alt="" />
@@ -108,42 +131,110 @@
   <!-- ================= CONTENU ================= -->
   <main class="main"><div class="main-inner">
 
-  <!-- ===== Vue d'ensemble ===== -->
+  <!-- ===== Vue d'ensemble (« Aujourd'hui ») ===== -->
   <section class="panel" id="panel-overview">
     <div class="panel-head">
       <div>
-        <div class="eyebrow">概要 · Vue d'ensemble</div>
-        <h1><%= guild.name %></h1>
-        <p>Choisis un module pour le configurer. Le point vert indique qu'il est actif.</p>
+        <p class="kicker"><%= todayLabel.charAt(0).toUpperCase() + todayLabel.slice(1) %> · <%= guild.name %></p>
+        <h1><%= hello %> <%= firstName %></h1>
       </div>
+      <button class="btn btn-ghost" type="button" data-goto="stats" style="padding-right:6px">Statistiques <span class="check" style="width:28px;height:28px;background:var(--surface-3)"><%- icon('arrow') %></span></button>
     </div>
-    <div class="stats">
-      <div class="stat"><span>Membres</span><strong><%= (guild.memberCount || 0).toLocaleString('fr-FR') %></strong></div>
-      <div class="stat"><span>Salons textuels</span><strong><%= textChannels.length %></strong></div>
-      <div class="stat"><span>Rôles</span><strong><%= roleList.length %></strong></div>
-      <div class="stat"><span>Modules actifs</span><strong><%= modules.filter(m => m.on).length %> / <%= modules.length %></strong></div>
-    </div>
-    <div class="overview-grid">
-      <% modules.forEach(m => { %>
-        <button class="module-tile" data-goto="<%= m.tab %>">
-          <span class="watermark"><%= m.kanji %></span>
-          <span class="row1"><span class="emoji"><%= m.kanji %></span><span class="chip <%= m.on ? 'on' : '' %>"><%= m.on ? 'Actif' : 'Inactif' %></span></span>
-          <strong><%= m.name %></strong>
-          <p><%= m.desc %></p>
-        </button>
-      <% }) %>
+
+    <div class="today">
+      <div class="col">
+        <div class="today-hero">
+          <div class="label">Modules actifs</div>
+          <div class="big-frac"><%= activeCount %><span>/<%= modules.length %></span></div>
+          <div class="segments"><% modules.forEach((m, i) => { %><i style="<%= m.on ? `background:${segColors[i % segColors.length]}` : '' %>"></i><% }) %></div>
+          <div class="glass">
+            <% if (nextModule) { %>
+              <div class="eyebrow iris-text">Prochaine étape</div>
+              <h2><%= nextModule.name %></h2>
+              <p><%= nextModule.desc %></p>
+              <button class="btn" type="button" data-goto="<%= nextModule.tab %>" style="width:100%;justify-content:space-between;padding-right:5px">Configurer <span class="check" style="width:32px;height:32px"><%- icon('check') %></span></button>
+            <% } else { %>
+              <div class="eyebrow iris-text">Tout est en place</div>
+              <h2>12 modules actifs</h2>
+              <p>Ton serveur tourne à plein régime.</p>
+            <% } %>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card mini-card">
+          <div class="head">Messages · 7 derniers jours</div>
+          <div class="row">
+            <div><div class="value" id="ov-msg">—</div><div class="sub" id="ov-msg-sub">&nbsp;</div></div>
+            <div><div class="mini-bars" id="ov-bars"></div><div class="mini-legend">7 derniers jours</div></div>
+          </div>
+        </div>
+        <div class="card mini-card">
+          <div class="head">Membres</div>
+          <div class="row">
+            <div><div class="value"><%= (guild.memberCount || 0).toLocaleString('fr-FR') %></div><div class="sub" id="ov-members-sub">&nbsp;</div></div>
+            <svg width="170" height="48" viewBox="0 0 170 48" id="ov-spark" aria-hidden="true"></svg>
+          </div>
+        </div>
+      </div>
+
+      <% if (suggestions.length) { %>
+      <div class="card" style="grid-column:1 / -1">
+        <div class="card-head"><h2>Suggestions</h2><span class="muted small">à toi de voir</span></div>
+        <div class="card-body">
+          <% suggestions.forEach(sg => { %>
+            <div class="suggest" data-suggest="<%= sg.tab %>">
+              <p><%- sg.text %></p>
+              <button class="btn btn-sm" type="button" data-goto="<%= sg.tab %>" style="padding-right:5px">Activer <span class="check"><%- icon('check') %></span></button>
+              <button class="btn-text" type="button" data-dismiss>Non merci</button>
+            </div>
+          <% }) %>
+        </div>
+      </div>
+      <% } %>
+
+      <div class="col">
+        <div class="card">
+          <div class="card-head"><h2>Modules</h2><span class="muted small"><%= activeCount %> sur <%= modules.length %></span></div>
+          <div class="card-body task-list" style="padding-top:4px">
+            <% modules.forEach(m => { %>
+              <button class="task <%= m.on ? 'done' : '' %>" type="button" data-goto="<%= m.tab %>">
+                <span class="tick"><% if (m.on) { %><%- icon('check') %><% } %></span>
+                <span class="t-name"><%= m.name %></span>
+                <span class="t-desc"><%= m.desc %></span>
+                <span class="t-state"><%= m.on ? 'Actif' : 'Off' %></span>
+              </button>
+            <% }) %>
+            <p class="hint" style="margin-top:10px">Clique sur un module pour le régler.</p>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card mini-card">
+          <div class="row" style="align-items:center"><h2>Activité</h2><span class="muted small">7 jours</span></div>
+          <div class="value" id="ov-today">—</div>
+          <div class="sub">messages aujourd'hui</div>
+          <div class="task-list" style="margin-top:14px" id="ov-activity"></div>
+        </div>
+        <div class="card mini-card">
+          <div class="row" style="align-items:center"><h2>Wrapped <%= yearNow %></h2><a class="muted small" href="#stats" data-goto="stats">Voir le bilan</a></div>
+          <div class="value" id="ov-year">—<small>messages</small></div>
+          <div class="iris-bar" style="margin:14px 0 6px"></div>
+          <div class="sub" id="ov-year-sub">Les membres découvriront leur année avec <code>/wrapped</code>.</div>
+        </div>
+      </div>
     </div>
   </section>
 
   <!-- ===== Statistiques ===== -->
   <section class="panel" id="panel-stats">
     <div class="panel-head">
-      <div><h1><span class="kanji">統</span>Statistiques</h1><p>Activité du serveur : les totaux depuis le début, puis le détail jour par jour (heure de Paris). Les bots ne sont pas comptés.</p></div>
+      <div><h1>Statistiques</h1><p>Activité du serveur : les totaux depuis le début, puis le détail jour par jour (heure de Paris). Les bots ne sont pas comptés.</p></div>
     </div>
     <div id="stats-root">
       <div class="empty" id="stats-loading">Chargement des statistiques…</div>
       <div id="stats-content" hidden>
-        <h3 class="stats-section"><span class="kanji-s">歴</span>Depuis le début <span>· à partir des compteurs déjà enregistrés</span></h3>
+        <h3 class="stats-section">🗂️ Depuis le début <span>· à partir des compteurs déjà enregistrés</span></h3>
         <div class="stats" id="alltime-kpis"></div>
         <div class="stack" style="margin-bottom:28px">
           <div class="form-grid">
@@ -153,7 +244,7 @@
           <div class="card"><div class="card-head"><div><h2>🌱 Nouveaux membres actifs par mois</h2><p id="alltime-new-sub">Membres ayant envoyé leur premier message ce mois-là</p></div></div><div class="card-body"><div class="chart chart-sm" id="chart-newwriters"></div></div></div>
         </div>
 
-        <div class="stats-section-row"><h3 class="stats-section"><span class="kanji-s">年</span>Bilan par année <span>· la base du futur Wrapped</span></h3><div class="segmented" id="year-picker" role="radiogroup" aria-label="Année"></div></div>
+        <div class="stats-section-row"><h3 class="stats-section">🎁 Bilan par année <span>· la base du futur Wrapped</span></h3><div class="segmented" id="year-picker" role="radiogroup" aria-label="Année"></div></div>
         <div id="year-empty" class="empty" hidden>Le bilan de l'année se remplit à partir de maintenant.</div>
         <div id="year-content" class="stack" style="margin-bottom:28px" hidden>
           <p class="hint" id="year-note" hidden></p>
@@ -170,7 +261,7 @@
           </div>
         </div>
 
-        <div class="stats-section-row"><h3 class="stats-section"><span class="kanji-s">日</span>Activité jour par jour <span>· enregistrée depuis la mise à jour</span></h3>      <div class="segmented" role="radiogroup" aria-label="Période">
+        <div class="stats-section-row"><h3 class="stats-section">📈 Activité jour par jour <span>· enregistrée depuis la mise à jour</span></h3>      <div class="segmented" role="radiogroup" aria-label="Période">
         <label><input type="radio" name="stats_range" value="7" /><span>7 jours</span></label>
         <label><input type="radio" name="stats_range" value="30" checked /><span>30 jours</span></label>
         <label><input type="radio" name="stats_range" value="90" /><span>90 jours</span></label>
@@ -199,7 +290,7 @@
   <!-- ===== Accueil ===== -->
   <section class="panel" id="panel-welcome">
     <div class="panel-head">
-      <div><h1><span class="kanji">迎</span>Message d'accueil</h1><p>Envoyé dans le salon choisi quand quelqu'un rejoint le serveur, avec une image générée automatiquement.</p></div>
+      <div><h1>Message d'accueil</h1><p>Envoyé dans le salon choisi quand quelqu'un rejoint le serveur, avec une image générée automatiquement.</p></div>
       <span class="chip <%= w.enabled ? 'on' : '' %>"><%= w.enabled ? 'Actif' : 'Inactif' %></span>
     </div>
     <div class="cards-2">
@@ -290,7 +381,7 @@
   <!-- ===== Départ ===== -->
   <section class="panel" id="panel-goodbye">
     <div class="panel-head">
-      <div><h1><span class="kanji">去</span>Message de départ</h1><p>Envoyé quand un membre quitte (ou est expulsé du) serveur.</p></div>
+      <div><h1>Message de départ</h1><p>Envoyé quand un membre quitte (ou est expulsé du) serveur.</p></div>
       <span class="chip <%= gb.enabled ? 'on' : '' %>"><%= gb.enabled ? 'Actif' : 'Inactif' %></span>
     </div>
     <form class="card" method="post" action="/dashboard/<%= guild.id %>/save" style="max-width:760px">
@@ -310,7 +401,7 @@
   <!-- ===== XP ===== -->
   <section class="panel" id="panel-xp">
     <div class="panel-head">
-      <div><h1><span class="kanji">級</span>XP & niveaux</h1><p>Chaque message rapporte 3 XP (une fois par minute maximum). Les membres voient leur carte avec <code>/rank</code>.</p></div>
+      <div><h1>XP & niveaux</h1><p>Chaque message rapporte 3 XP (une fois par minute maximum). Les membres voient leur carte avec <code>/rank</code>.</p></div>
       <span class="chip <%= xp.enabled ? 'on' : '' %>"><%= xp.enabled ? 'Actif' : 'Inactif' %></span>
     </div>
     <div class="cards-2">
@@ -359,7 +450,7 @@
   <!-- ===== Classement du mois ===== -->
   <section class="panel" id="panel-leaderboard">
     <div class="panel-head">
-      <div><h1><span class="kanji">順</span>Classement du mois</h1><p>Le 1er de chaque mois à minuit, le bot publie le top 10 des membres les plus actifs et distribue les rôles de récompense.</p></div>
+      <div><h1>Classement du mois</h1><p>Le 1er de chaque mois à minuit, le bot publie le top 10 des membres les plus actifs et distribue les rôles de récompense.</p></div>
       <span class="chip <%= lb.enabled ? 'on' : '' %>"><%= lb.enabled ? 'Actif' : 'Inactif' %></span>
     </div>
     <% if (!xp.enabled) { %><div class="callout warn" style="margin-bottom:16px">⚠️ Le système d'XP est désactivé : les messages ne sont pas comptés, le classement sera vide.</div><% } %>
@@ -391,7 +482,7 @@
   <!-- ===== Anniversaires ===== -->
   <section class="panel" id="panel-birthdays">
     <div class="panel-head">
-      <div><h1><span class="kanji">誕</span>Anniversaires</h1><p>Les membres enregistrent leur date avec <code>/anniversaire definir</code>. Le jour J, le bot leur souhaite un joyeux anniversaire et peut leur donner un rôle pour la journée.</p></div>
+      <div><h1>Anniversaires</h1><p>Les membres enregistrent leur date avec <code>/anniversaire definir</code>. Le jour J, le bot leur souhaite un joyeux anniversaire et peut leur donner un rôle pour la journée.</p></div>
       <span class="chip <%= bd.enabled ? 'on' : '' %>"><%= bd.enabled ? 'Actif' : 'Inactif' %></span>
     </div>
     <div class="cards-2">
@@ -434,7 +525,7 @@
   <!-- ===== Tickets ===== -->
   <section class="panel" id="panel-tickets">
     <div class="panel-head">
-      <div><h1><span class="kanji">票</span>Tickets</h1><p>Les membres ouvrent un salon privé avec le staff. Le staff peut « prendre en charge » un ticket, et à la fermeture une transcription HTML est envoyée dans le salon de logs.</p></div>
+      <div><h1>Tickets</h1><p>Les membres ouvrent un salon privé avec le staff. Le staff peut « prendre en charge » un ticket, et à la fermeture une transcription HTML est envoyée dans le salon de logs.</p></div>
       <span class="chip <%= tk.enabled ? 'on' : '' %>"><%= tk.enabled ? 'Actif' : 'Inactif' %></span>
     </div>
     <form class="card" id="ticketForm" method="post" action="/dashboard/<%= guild.id %>/tickets/save" style="max-width:860px">
@@ -480,7 +571,7 @@
   <!-- ===== Rôles réaction ===== -->
   <section class="panel" id="panel-rr">
     <div class="panel-head">
-      <div><h1><span class="kanji">役</span>Rôles réaction</h1><p>Un message avec des boutons ou un menu pour que les membres choisissent leurs rôles.</p></div>
+      <div><h1>Rôles réaction</h1><p>Un message avec des boutons ou un menu pour que les membres choisissent leurs rôles.</p></div>
     </div>
     <form class="card" method="post" action="/dashboard/<%= guild.id %>/rr/save" id="rrForm">
       <input type="hidden" name="rr_id" id="rr_id" />
@@ -519,7 +610,7 @@
   <!-- ===== Commandes perso ===== -->
   <section class="panel" id="panel-commands">
     <div class="panel-head">
-      <div><h1><span class="kanji">令</span>Commandes personnalisées</h1><p>Le bot répond un texte fixe quand quelqu'un tape <code>!nom</code>. Les mentions @everyone/@here sont bloquées.</p></div>
+      <div><h1>Commandes personnalisées</h1><p>Le bot répond un texte fixe quand quelqu'un tape <code>!nom</code>. Les mentions @everyone/@here sont bloquées.</p></div>
     </div>
     <div class="cards-2">
       <form class="card" method="post" action="/dashboard/<%= guild.id %>/commands">
@@ -554,7 +645,7 @@
   <!-- ===== Messages récurrents ===== -->
   <section class="panel" id="panel-recurring">
     <div class="panel-head">
-      <div><h1><span class="kanji">巡</span>Messages récurrents</h1><p>Envoyés automatiquement selon le planning choisi (heure de Paris). Tu peux aussi les envoyer tout de suite : le planning continue ensuite normalement.</p></div>
+      <div><h1>Messages récurrents</h1><p>Envoyés automatiquement selon le planning choisi (heure de Paris). Tu peux aussi les envoyer tout de suite : le planning continue ensuite normalement.</p></div>
     </div>
     <div class="cards-2">
       <form class="card" method="post" action="/dashboard/<%= guild.id %>/recurring" id="rec-form">
@@ -673,7 +764,7 @@
   <!-- ===== Twitch ===== -->
   <section class="panel" id="panel-social">
     <div class="panel-head">
-      <div><h1><span class="kanji">報</span>Notifications</h1><p>Annonce automatique des lives Twitch et Kick, des nouvelles vidéos YouTube et des jeux gratuits.</p></div>
+      <div><h1>Notifications</h1><p>Annonce automatique des lives Twitch et Kick, des nouvelles vidéos YouTube et des jeux gratuits.</p></div>
     </div>
     <div class="stack" style="max-width:860px">
     <form class="card" id="socialForm" method="post" action="/dashboard/<%= guild.id %>/social/save">
@@ -766,7 +857,7 @@
   <!-- ===== Logs ===== -->
   <section class="panel" id="panel-logs">
     <div class="panel-head">
-      <div><h1><span class="kanji">記</span>Logs</h1><p>Garde une trace de ce qui se passe sur le serveur. Teste avec <code>/logs-test</code>.</p></div>
+      <div><h1>Logs</h1><p>Garde une trace de ce qui se passe sur le serveur. Teste avec <code>/logs-test</code>.</p></div>
       <span class="chip <%= logs.enabled ? 'on' : '' %>"><%= logs.enabled ? 'Actif' : 'Inactif' %></span>
     </div>
     <form class="card" id="logs-form" method="post" action="/dashboard/<%= guild.id %>/logs/save" style="max-width:760px">
@@ -787,7 +878,7 @@
   <!-- ===== Auto-modération ===== -->
   <section class="panel" id="panel-automod">
     <div class="panel-head">
-      <div><h1><span class="kanji">守</span>Auto-modération</h1><p>Les membres ayant la permission « Gérer les messages » ne sont jamais filtrés.</p></div>
+      <div><h1>Auto-modération</h1><p>Les membres ayant la permission « Gérer les messages » ne sont jamais filtrés.</p></div>
       <span class="chip <%= am.enabled ? 'on' : '' %>"><%= am.enabled ? 'Actif' : 'Inactif' %></span>
     </div>
     <form class="stack" method="post" action="/dashboard/<%= guild.id %>/automod/save" style="max-width:860px">
@@ -851,5 +942,6 @@
 <script id="page-data" type="application/json"><%- JSON.stringify(pageData).replace(/</g, '\\u003c') %></script>
 <script src="/static/guild.js?v=3"></script>
 <script src="/static/stats.js?v=4"></script>
+<script src="/static/overview.js?v=1"></script>
 </body>
 </html>
