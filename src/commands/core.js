@@ -428,6 +428,7 @@ export async function handleCoreInteraction(interaction) {
                         { name: '/xp-simulate [membre] [points]', value: 'Simule l\'ajout d\'XP sur la carte de rang.' },
                         { name: '/xp-role-rewards', value: 'Affiche la liste des rôles de récompense par niveau.' },
                         { name: '/pendu [joueurs] [difficulte] [mot]', value: 'Lance une partie de pendu dans le salon.' },
+                        { name: '/wrapped [membre] [serveur] [annee]', value: 'Ton année sur le serveur, en cartes façon Spotify Wrapped.' },
                     )
                     .setFooter({ text: 'Voir les commandes de modération pour plus de commandes.' });
                     

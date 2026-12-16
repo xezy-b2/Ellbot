@@ -1,5 +1,6 @@
 // src/commands/register.js
 import { hangmanCommand } from '../features/hangman.js';
+import { wrappedCommand } from '../features/wrapped.js';
 import { REST, Routes, SlashCommandBuilder, PermissionFlagsBits, ChannelType, InteractionContextType } from 'discord.js';
 
 export const coreCommands = [
@@ -177,6 +178,7 @@ const allCommands = [
   ...moderationCommands,
   reactionRoleCommand,
   hangmanCommand,
+  wrappedCommand,
 ];
 
 export const registerApplicationCommands = async (client) => {

@@ -2,6 +2,7 @@ import { Events } from 'discord.js';
 import GuildDailyStat from '../models/GuildDailyStat.js';
 import UserXP from '../models/UserXP.js';
 import GuildYearStat from '../models/GuildYearStat.js';
+import UserYearStat from '../models/UserYearStat.js';
 
 /**
  * Statistiques du serveur, enregistrées jour par jour (heure de Paris).
@@ -44,12 +45,15 @@ function bucket(guildId, day = parisDay()) {
   const key = `${guildId}|${day}`;
   let b = pending.get(key);
   if (!b) {
-    b = { guildId, day, messages: 0, joins: 0, leaves: 0, voiceMinutes: 0, members: 0, hours: {}, channels: {}, users: {}, voiceUsers: {}, emojis: {} };
+    b = { guildId, day, messages: 0, joins: 0, leaves: 0, voiceMinutes: 0, members: 0, hours: {}, channels: {}, users: {}, voiceUsers: {}, emojis: {}, perUser: {} };
     pending.set(key, b);
   }
   return b;
 }
 const bump = (obj, k, n = 1) => { obj[k] = (obj[k] || 0) + n; };
+function userDetail(b, userId) {
+  return (b.perUser[userId] ||= { messages: 0, voiceMinutes: 0, hours: {}, channels: {}, emojis: {} });
+}
 
 export function recordMessage(message) {
   if (!message.guild || message.author?.bot) return;
@@ -60,7 +64,14 @@ export function recordMessage(message) {
   // dans un fil, on compte le message pour le salon parent
   bump(b.channels, message.channel?.isThread?.() ? message.channel.parentId : message.channel.id);
   bump(b.users, message.author.id);
-  for (const e of extractEmojis(message.content)) bump(b.emojis, e);
+  const emojis = extractEmojis(message.content);
+  for (const e of emojis) bump(b.emojis, e);
+  // détail par membre, pour le /wrapped personnel
+  const u = userDetail(b, message.author.id);
+  u.messages++;
+  bump(u.hours, parisHour(now));
+  bump(u.channels, message.channel?.isThread?.() ? message.channel.parentId : message.channel.id);
+  for (const e of emojis) bump(u.emojis, e);
   b.members = message.guild.memberCount || b.members;
 }
 
@@ -102,6 +113,7 @@ function endVoice(guildId, userId, at = Date.now()) {
   const b = bucket(guildId, parisDay(new Date(at)));
   b.voiceMinutes += minutes;
   bump(b.voiceUsers, userId, minutes);
+  userDetail(b, userId).voiceMinutes += minutes;
 }
 
 function startVoice(guildId, userId, channelId, at = Date.now()) {
@@ -167,11 +179,29 @@ export async function flushStats() {
     if (!Object.keys(inc).length) return null;
     return { updateOne: { filter: { guildId: b.guildId, year: Number(y) }, update: { $inc: inc }, upsert: true } };
   }).filter(Boolean);
+  // Bilan annuel de chaque membre
+  for (const b of batch) {
+    const [y, mo, d] = b.day.split('-');
+    const wd = ((new Date(`${b.day}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+    for (const [userId, u] of Object.entries(b.perUser || {})) {
+      const inc = {};
+      if (u.messages) Object.assign(inc, { messages: u.messages, [`months.${mo}`]: u.messages, [`days.${mo}-${d}`]: u.messages, [`weekdays.${wd}`]: u.messages });
+      if (u.voiceMinutes) inc.voiceMinutes = u.voiceMinutes;
+      for (const f of ['hours', 'channels', 'emojis']) for (const [k, v] of Object.entries(u[f])) if (k && v) inc[`${f}.${k}`] = v;
+      if (Object.keys(inc).length) yearOps.push({ model: 'user', updateOne: { filter: { guildId: b.guildId, userId, year: Number(y) }, update: { $inc: inc }, upsert: true } });
+    }
+  }
   const toWrite = [...yearRetry, ...yearOps];
   yearRetry = [];
   if (toWrite.length) {
-    try { await GuildYearStat.bulkWrite(toWrite, { ordered: false }); }
-    catch (e) { LOG('Bilan annuel : écriture impossible, nouvel essai à la prochaine minute :', e.message); yearRetry = toWrite.slice(-200); }
+    const strip = (o) => ({ updateOne: o.updateOne });
+    try {
+      const g = toWrite.filter(o => o.model !== 'user').map(strip);
+      const u = toWrite.filter(o => o.model === 'user').map(strip);
+      if (g.length) await GuildYearStat.bulkWrite(g, { ordered: false });
+      if (u.length) await UserYearStat.bulkWrite(u, { ordered: false });
+    }
+    catch (e) { LOG('Bilan annuel : écriture impossible, nouvel essai à la prochaine minute :', e.message); yearRetry = toWrite.slice(-2000); }
   }
 
   const daily = [...dailyRetry, ...ops];
@@ -189,7 +219,9 @@ async function backfillYears() {
   const pairs = await GuildDailyStat.aggregate([{ $group: { _id: { g: '$guildId', y: { $substr: ['$day', 0, 4] } } } }]);
   for (const { _id: { g, y } } of pairs) {
     const year = Number(y);
-    if (await GuildYearStat.exists({ guildId: g, year })) continue;
+    const hasYear = await GuildYearStat.exists({ guildId: g, year });
+    const hasUsers = await UserYearStat.exists({ guildId: g, year });
+    if (hasYear && hasUsers) continue;
     const docs = await GuildDailyStat.find({ guildId: g, day: { $regex: `^${y}-` } }).lean();
     const doc = { guildId: g, year, messages: 0, joins: 0, leaves: 0, voiceMinutes: 0, months: {}, days: {}, hours: {}, weekdays: {}, channels: {}, users: {}, voiceUsers: {}, emojis: {} };
     for (const d of docs) {
@@ -199,7 +231,25 @@ async function backfillYears() {
       if (d.messages) { bump(doc.months, mo, d.messages); bump(doc.days, `${mo}-${dd}`, d.messages); bump(doc.weekdays, wd, d.messages); }
       for (const f of ['hours', 'channels', 'users', 'voiceUsers']) for (const [k, v] of Object.entries(d[f] || {})) bump(doc[f], k, v);
     }
-    await GuildYearStat.updateOne({ guildId: g, year }, { $setOnInsert: doc }, { upsert: true });
+    const { guildId: _g, year: _y, ...docFields } = doc;
+    if (!hasYear) await GuildYearStat.updateOne({ guildId: g, year }, { $setOnInsert: docFields }, { upsert: true });
+    if (hasUsers) continue;
+    // et le bilan de chaque membre (messages par jour et vocal ; pas d'heures ni de salons par membre avant)
+    const perUser = {};
+    for (const d of docs) {
+      const [, mo, dd] = d.day.split('-');
+      const wd = ((new Date(`${d.day}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+      for (const [uid, n] of Object.entries(d.users || {})) {
+        const u = (perUser[uid] ||= { guildId: g, userId: uid, year, messages: 0, voiceMinutes: 0, months: {}, days: {}, weekdays: {}, hours: {}, channels: {}, emojis: {} });
+        u.messages += n; bump(u.months, mo, n); bump(u.days, `${mo}-${dd}`, n); bump(u.weekdays, wd, n);
+      }
+      for (const [uid, n] of Object.entries(d.voiceUsers || {})) {
+        const u = (perUser[uid] ||= { guildId: g, userId: uid, year, messages: 0, voiceMinutes: 0, months: {}, days: {}, weekdays: {}, hours: {}, channels: {}, emojis: {} });
+        u.voiceMinutes += n;
+      }
+    }
+    const ops = Object.values(perUser).map(({ guildId: _g, userId, year: _y, ...fields }) => ({ updateOne: { filter: { guildId: g, userId, year }, update: { $setOnInsert: fields }, upsert: true } }));
+    if (ops.length) await UserYearStat.bulkWrite(ops, { ordered: false });
     LOG(`Bilan ${year} créé pour ${g} à partir de ${docs.length} jour(s) déjà enregistrés.`);
   }
 }

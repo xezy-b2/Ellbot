@@ -22,6 +22,7 @@ import { syncLevelRoles } from './features/levelRoles.js';
 import { reportError, reportInfo } from './utils/alerts.js';
 import { getGuildConfig } from './utils/configCache.js';
 import { startStats, recordMessage } from './features/stats.js';
+import { handleWrappedCommand, handleWrappedButton, isWrappedButton } from './features/wrapped.js';
 import { handleHangmanCommand, handleHangmanComponent, isHangmanInteraction, handleHangmanMessage } from './features/hangman.js';
 
 const XP_COOLDOWN = 60;
@@ -102,6 +103,12 @@ async function replyError(interaction, content) {
 
 client.on(Events.InteractionCreate, async (interaction) => {
   try {
+    // Wrapped : boutons ◀ ▶ (customId en wr:…)
+    if (isWrappedButton(interaction)) {
+      await handleWrappedButton(interaction);
+      return;
+    }
+
     // Pendu : menus, boutons et fenêtre « Proposer le mot » (customId en hm:…)
     if (isHangmanInteraction(interaction)) {
       await handleHangmanComponent(interaction);
@@ -117,6 +124,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
       const { commandName } = interaction;
       if (commandName === 'pendu') {
         await handleHangmanCommand(interaction);
+      } else if (commandName === 'wrapped') {
+        await handleWrappedCommand(interaction);
       } else if (commandName === reactionRoleCommand.name) {
         await handleReactionRoleInteraction(interaction);
       } else if (coreCommandNames.has(commandName)) {
