@@ -100,7 +100,7 @@
       <div class="rank-row">
         <span class="rank-pos">${i + 1}</span>
         <div class="rank-main">
-          <div class="rank-line"><span class="rank-name">${esc(it.name)}</span><span class="rank-val">${valueFmt(it.value)}${unit}</span></div>
+          <div class="rank-line"><span class="rank-name">${it.img ? `<img class="rank-emoji" src="${esc(it.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${esc(it.name)}</span><span class="rank-val">${valueFmt(it.value)}${unit}</span></div>
           <div class="rank-bar"><i style="width:${Math.max(2, (it.value / max) * 100)}%"></i></div>
         </div>
       </div>`).join('');
@@ -178,11 +178,59 @@
         i => `<b>${esc(monthLabel(nw[i].month, true))}</b><br>${fmt(nw[i].v)} nouveau${nw[i].v > 1 ? 'x' : ''} membre${nw[i].v > 1 ? 's' : ''} actif${nw[i].v > 1 ? 's' : ''}`, { tickEvery: 1 });
     }
 
+    renderYear();
+
     const since = $('#stats-since');
     const startIdx = data.series.length - range;
     if (!data.since) { since.hidden = false; since.textContent = "📌 L'enregistrement vient de démarrer : les chiffres apparaîtront au fil des prochaines minutes."; }
     else if (data.since > data.series[startIdx].day) { since.hidden = false; since.textContent = `📌 Statistiques enregistrées depuis le ${dayLabel(data.since, true)} : les jours précédents sont vides.`; }
     else since.hidden = true;
+  }
+
+  // ─── Bilan par année ───
+  let year = null;
+  const WEEKDAYS = ['', 'le lundi', 'le mardi', 'le mercredi', 'le jeudi', 'le vendredi', 'le samedi', 'le dimanche'];
+  const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  function renderYear() {
+    const years = data.years || [];
+    const picker = $('#year-picker');
+    if (!years.length) { picker.innerHTML = ''; $('#year-empty').hidden = false; $('#year-content').hidden = true; return; }
+    if (!years.some(y => y.year === year)) year = years[0].year;
+    picker.innerHTML = years.map(y => `<label><input type="radio" name="stats_year" value="${y.year}" ${y.year === year ? 'checked' : ''}/><span>${y.year}</span></label>`).join('');
+    picker.querySelectorAll('input').forEach(inp => inp.addEventListener('change', () => { year = Number(inp.value); renderYear(); }));
+    $('#year-empty').hidden = true;
+    $('#year-content').hidden = false;
+
+    const y = years.find(v => v.year === year);
+    const note = $('#year-note');
+    if (y.firstDay && y.firstDay > '01-01') { note.hidden = false; note.textContent = `📌 Bilan ${y.year} enregistré à partir du ${dayLabel(`${y.year}-${y.firstDay}`, true)}.`; }
+    else note.hidden = true;
+
+    const net = y.joins - y.leaves;
+    $('#year-kpis').innerHTML = [
+      kpi('Messages', fmt(y.messages), `en ${y.year}`),
+      kpi('Membres actifs', fmt(y.active), 'ont écrit au moins une fois'),
+      kpi('Arrivées / départs', `${fmt(y.joins)} / ${fmt(y.leaves)}`, `solde ${net >= 0 ? '+' : '−'}${fmt(Math.abs(net))}`),
+      kpi('Temps en vocal', duration(y.voice), 'cumulé'),
+    ].join('');
+    const e0 = y.emojis[0];
+    $('#year-highlights').innerHTML = [
+      kpi('Jour record', y.busiestDay ? esc(dayLabel(`${y.year}-${y.busiestDay[0]}`)) : '—', y.busiestDay ? `${fmt(y.busiestDay[1])} messages` : ''),
+      kpi('Heure de pointe', y.peakHour ? `${y.peakHour[0]}h – ${Number(y.peakHour[0]) + 1}h` : '—', y.peakHour ? `${fmt(y.peakHour[1])} messages` : ''),
+      kpi('Jour préféré', y.peakWeekday ? WEEKDAYS[y.peakWeekday[0]] : '—', y.peakWeekday ? `${fmt(y.peakWeekday[1])} messages` : ''),
+      kpi('Emoji de l\'année', e0 ? (e0.img ? `<img class="kpi-emoji" src="${esc(e0.img)}" alt="${esc(e0.name)}" referrerpolicy="no-referrer">` : esc(e0.name)) : '—', e0 ? `${fmt(e0.value)} messages` : 'pas encore d\'emoji'),
+    ].join('');
+
+    const bestMonth = y.months.indexOf(Math.max(...y.months));
+    $('#year-month-sub').textContent = y.messages ? `Mois record : ${new Date(Date.UTC(y.year, bestMonth, 15)).toLocaleDateString('fr-FR', { month: 'long' })} (${fmt(y.months[bestMonth])} messages)` : 'Aucun message pour le moment';
+    const ms = y.months.map(v => ({ v }));
+    barChart($('#chart-year-months'), MONTHS, [{ key: 'v', color: 'var(--viz-1)', sign: 1 }], ms,
+      i => `<b>${new Date(Date.UTC(y.year, i, 15)).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</b><br>${fmt(ms[i].v)} message${ms[i].v > 1 ? 's' : ''}`, { tickEvery: 1 });
+
+    rankList($('#rank-year-users'), y.users, ' msg');
+    rankList($('#rank-year-channels'), y.channels.map(c => ({ ...c, name: `#${c.name}` })), ' msg');
+    rankList($('#rank-year-emojis'), y.emojis, '');
+    rankList($('#rank-year-voice'), y.voiceUsers, '', duration);
   }
 
   async function load() {

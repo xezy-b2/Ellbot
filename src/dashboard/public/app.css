@@ -331,3 +331,5 @@ input[type=time] { max-width: 180px; color-scheme: dark; }
 .stats-section span { font-weight: 400; color: var(--muted); font-size: 13px; }
 .stats-section-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .stats-section-row .stats-section { margin: 0; }
+.rank-emoji { width: 18px; height: 18px; vertical-align: -4px; margin-right: 6px; }
+.kpi-emoji { width: 30px; height: 30px; vertical-align: middle; }

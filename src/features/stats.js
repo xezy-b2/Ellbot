@@ -1,9 +1,13 @@
 import { Events } from 'discord.js';
 import GuildDailyStat from '../models/GuildDailyStat.js';
 import UserXP from '../models/UserXP.js';
+import GuildYearStat from '../models/GuildYearStat.js';
 
 /**
  * Statistiques du serveur, enregistrées jour par jour (heure de Paris).
+ *
+ * En parallèle, un bilan par année (GuildYearStat) est tenu à jour et n'est jamais supprimé :
+ * c'est lui qui servira au « Wrapped ».
  *
  * Pour ne pas écrire dans MongoDB à chaque message, les compteurs sont gardés en mémoire
  * et envoyés en une seule requête par serveur toutes les minutes (et à l'arrêt du bot).
@@ -14,6 +18,9 @@ const FLUSH_EVERY = 60 * 1000;
 const KEEP_DAYS = 400;
 
 const pending = new Map();      // `${guildId}|${day}` → compteurs
+let yearRetry = [];             // écritures du bilan annuel à retenter
+let dailyRetry = [];            // écritures quotidiennes à retenter
+let backfillDone = Promise.resolve(); // le bilan annuel attend la fin du rattrapage
 const voiceSessions = new Map(); // `${guildId}|${userId}` → { start, channelId }
 
 // ─── Dates (Paris) ────────────────────────────────────────────────────────────
@@ -37,7 +44,7 @@ function bucket(guildId, day = parisDay()) {
   const key = `${guildId}|${day}`;
   let b = pending.get(key);
   if (!b) {
-    b = { guildId, day, messages: 0, joins: 0, leaves: 0, voiceMinutes: 0, members: 0, hours: {}, channels: {}, users: {}, voiceUsers: {} };
+    b = { guildId, day, messages: 0, joins: 0, leaves: 0, voiceMinutes: 0, members: 0, hours: {}, channels: {}, users: {}, voiceUsers: {}, emojis: {} };
     pending.set(key, b);
   }
   return b;
@@ -53,7 +60,22 @@ export function recordMessage(message) {
   // dans un fil, on compte le message pour le salon parent
   bump(b.channels, message.channel?.isThread?.() ? message.channel.parentId : message.channel.id);
   bump(b.users, message.author.id);
+  for (const e of extractEmojis(message.content)) bump(b.emojis, e);
   b.members = message.guild.memberCount || b.members;
+}
+
+// Emojis Discord (<:nom:id>, <a:nom:id>) et emojis classiques ; chacun compté une fois par message
+const CUSTOM_EMOJI = /<a?:\w{2,32}:\d{17,20}>/g;
+const UNICODE_EMOJI = /\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}])*/gu;
+export function extractEmojis(text = '') {
+  const found = new Set();
+  for (const m of String(text).match(CUSTOM_EMOJI) || []) found.add(m);
+  const rest = String(text).replace(CUSTOM_EMOJI, ' ');
+  for (const m of rest.match(UNICODE_EMOJI) || []) {
+    const e = m.replace(/[\u{1F3FB}-\u{1F3FF}]/gu, ''); // 👍🏽 et 👍 comptent ensemble
+    if (e && !e.includes('.') && !e.startsWith('$')) found.add(e);
+  }
+  return [...found].slice(0, 20);
 }
 
 export function recordJoin(member) {
@@ -114,8 +136,9 @@ function checkpointVoice() {
 const expiryFor = (day) => new Date(new Date(`${day}T12:00:00Z`).getTime() + KEEP_DAYS * 86400000);
 
 export async function flushStats() {
+  await backfillDone;
   checkpointVoice();
-  if (!pending.size) return;
+  if (!pending.size && !dailyRetry.length && !yearRetry.length) return;
   const batch = [...pending.values()];
   pending.clear();
 
@@ -131,17 +154,53 @@ export async function flushStats() {
     return { updateOne: { filter: { guildId: b.guildId, day: b.day }, update, upsert: true } };
   });
 
-  try {
-    await GuildDailyStat.bulkWrite(ops, { ordered: false });
-  } catch (e) {
-    LOG('Écriture impossible, nouvel essai à la prochaine minute :', e.message);
-    // on remet les compteurs en attente pour ne rien perdre
-    for (const b of batch) {
-      const t = bucket(b.guildId, b.day);
-      for (const f of ['messages', 'joins', 'leaves', 'voiceMinutes']) t[f] += b[f];
-      t.members = Math.max(t.members, b.members);
-      for (const f of ['hours', 'channels', 'users', 'voiceUsers']) for (const [k, v] of Object.entries(b[f])) bump(t[f], k, v);
+  // Bilan annuel (même compteurs + mois, jours, jours de la semaine, emojis)
+  const yearOps = batch.map(b => {
+    const [y, mo, d] = b.day.split('-');
+    const wd = ((new Date(`${b.day}T12:00:00Z`).getUTCDay() + 6) % 7) + 1; // 1 = lundi … 7 = dimanche
+    const inc = {};
+    for (const f of ['messages', 'joins', 'leaves', 'voiceMinutes']) if (b[f]) inc[f] = b[f];
+    if (b.messages) { inc[`months.${mo}`] = b.messages; inc[`days.${mo}-${d}`] = b.messages; inc[`weekdays.${wd}`] = b.messages; }
+    for (const f of ['hours', 'channels', 'users', 'voiceUsers', 'emojis']) {
+      for (const [k, v] of Object.entries(b[f] || {})) if (k && v) inc[`${f}.${k}`] = v;
     }
+    if (!Object.keys(inc).length) return null;
+    return { updateOne: { filter: { guildId: b.guildId, year: Number(y) }, update: { $inc: inc }, upsert: true } };
+  }).filter(Boolean);
+  const toWrite = [...yearRetry, ...yearOps];
+  yearRetry = [];
+  if (toWrite.length) {
+    try { await GuildYearStat.bulkWrite(toWrite, { ordered: false }); }
+    catch (e) { LOG('Bilan annuel : écriture impossible, nouvel essai à la prochaine minute :', e.message); yearRetry = toWrite.slice(-200); }
+  }
+
+  const daily = [...dailyRetry, ...ops];
+  dailyRetry = [];
+  try {
+    await GuildDailyStat.bulkWrite(daily, { ordered: false });
+  } catch (e) {
+    // on garde les écritures telles quelles pour les retenter (sans recompter le bilan annuel)
+    LOG('Écriture impossible, nouvel essai à la prochaine minute :', e.message);
+    dailyRetry = daily.slice(-500);
+  }
+}
+
+async function backfillYears() {
+  const pairs = await GuildDailyStat.aggregate([{ $group: { _id: { g: '$guildId', y: { $substr: ['$day', 0, 4] } } } }]);
+  for (const { _id: { g, y } } of pairs) {
+    const year = Number(y);
+    if (await GuildYearStat.exists({ guildId: g, year })) continue;
+    const docs = await GuildDailyStat.find({ guildId: g, day: { $regex: `^${y}-` } }).lean();
+    const doc = { guildId: g, year, messages: 0, joins: 0, leaves: 0, voiceMinutes: 0, months: {}, days: {}, hours: {}, weekdays: {}, channels: {}, users: {}, voiceUsers: {}, emojis: {} };
+    for (const d of docs) {
+      const [, mo, dd] = d.day.split('-');
+      const wd = ((new Date(`${d.day}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+      for (const f of ['messages', 'joins', 'leaves', 'voiceMinutes']) doc[f] += d[f] || 0;
+      if (d.messages) { bump(doc.months, mo, d.messages); bump(doc.days, `${mo}-${dd}`, d.messages); bump(doc.weekdays, wd, d.messages); }
+      for (const f of ['hours', 'channels', 'users', 'voiceUsers']) for (const [k, v] of Object.entries(d[f] || {})) bump(doc[f], k, v);
+    }
+    await GuildYearStat.updateOne({ guildId: g, year }, { $setOnInsert: doc }, { upsert: true });
+    LOG(`Bilan ${year} créé pour ${g} à partir de ${docs.length} jour(s) déjà enregistrés.`);
   }
 }
 
@@ -165,6 +224,9 @@ export function startStats(client) {
     // relevé quotidien du nombre de membres, même sans activité
     bucket(guild.id).members = guild.memberCount || 0;
   }
+
+  // Une seule fois : crée le bilan annuel à partir des jours déjà enregistrés (avant cette mise à jour)
+  backfillDone = backfillYears().catch(e => LOG('Rattrapage du bilan annuel :', e.message));
 
   setInterval(() => {
     // un relevé du nombre de membres par jour, même pour un serveur silencieux
@@ -259,7 +321,46 @@ export async function getGuildStats(guildId, resolveNames) {
   ]);
   [...topTotal, ...topMonth].forEach(u => ids.user.add(u.userId));
 
+  // ── Bilans annuels (pour le Wrapped) ──
+  const yearDocs = await GuildYearStat.find({ guildId }).sort({ year: -1 }).lean();
+  const years = yearDocs.map(y => {
+    const obj = (m) => (m instanceof Map ? Object.fromEntries(m) : (m || {}));
+    const users = obj(y.users), channels = obj(y.channels), emojis = obj(y.emojis), voiceUsers = obj(y.voiceUsers);
+    const days = obj(y.days), hours = obj(y.hours), weekdays = obj(y.weekdays), monthsMap = obj(y.months);
+    const best = (m) => Object.entries(m).sort((a, b) => b[1] - a[1])[0] || null;
+    const out = {
+      year: y.year,
+      messages: y.messages || 0,
+      joins: y.joins || 0,
+      leaves: y.leaves || 0,
+      voice: y.voiceMinutes || 0,
+      active: Object.keys(users).length,
+      months: Array.from({ length: 12 }, (_, i) => Number(monthsMap[String(i + 1).padStart(2, '0')] || 0)),
+      firstDay: Object.keys(days).sort()[0] || null,
+      busiestDay: best(days),
+      peakHour: best(hours),
+      peakWeekday: best(weekdays),
+      users: top(new Map(Object.entries(users)), 10),
+      channels: top(new Map(Object.entries(channels)), 8),
+      voiceUsers: top(new Map(Object.entries(voiceUsers)), 5),
+      emojis: top(new Map(Object.entries(emojis)), 10),
+    };
+    out.users.forEach(([id]) => ids.user.add(id));
+    out.voiceUsers.forEach(([id]) => ids.user.add(id));
+    out.channels.forEach(([id]) => ids.channel.add(id));
+    return out;
+  });
+
   const names = await resolveNames({ channels: [...ids.channel], users: [...ids.user] });
+  for (const y of years) {
+    y.users = y.users.map(([id, v]) => ({ id, name: names.users[id] || 'ancien membre', value: v }));
+    y.voiceUsers = y.voiceUsers.map(([id, v]) => ({ id, name: names.users[id] || 'ancien membre', value: v }));
+    y.channels = y.channels.map(([id, v]) => ({ id, name: names.channels[id] || 'salon supprimé', value: v }));
+    y.emojis = y.emojis.map(([e, v]) => {
+      const m = e.match(/^<(a?):(\w+):(\d+)>$/);
+      return m ? { name: `:${m[2]}:`, img: `https://cdn.discordapp.com/emojis/${m[3]}.${m[1] ? 'gif' : 'png'}?size=48`, value: v } : { name: e, value: v };
+    });
+  }
   for (const r of Object.values(ranges)) {
     r.channels = r.channels.map(([id, v]) => ({ id, name: names.channels[id] || 'salon supprimé', value: v }));
     r.users = r.users.map(([id, v]) => ({ id, name: names.users[id] || 'ancien membre', value: v }));
@@ -288,5 +389,5 @@ export async function getGuildStats(guildId, resolveNames) {
     olderWriters: firstByMonth.filter(m => m._id < months[0]).reduce((a, m) => a + m.count, 0),
   };
 
-  return { since: docs.length ? docs.map(d => d.day).sort()[0] : null, series, ranges, allTime };
+  return { since: docs.length ? docs.map(d => d.day).sort()[0] : null, series, ranges, allTime, years };
 }

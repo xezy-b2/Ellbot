@@ -151,6 +151,23 @@
           <div class="card"><div class="card-head"><div><h2>🌱 Nouveaux membres actifs par mois</h2><p id="alltime-new-sub">Membres ayant envoyé leur premier message ce mois-là</p></div></div><div class="card-body"><div class="chart chart-sm" id="chart-newwriters"></div></div></div>
         </div>
 
+        <div class="stats-section-row"><h3 class="stats-section">🎁 Bilan par année <span>· la base du futur Wrapped</span></h3><div class="segmented" id="year-picker" role="radiogroup" aria-label="Année"></div></div>
+        <div id="year-empty" class="empty" hidden>Le bilan de l'année se remplit à partir de maintenant.</div>
+        <div id="year-content" class="stack" style="margin-bottom:28px" hidden>
+          <p class="hint" id="year-note" hidden></p>
+          <div class="stats" id="year-kpis"></div>
+          <div class="stats" id="year-highlights"></div>
+          <div class="card"><div class="card-head"><div><h2>📆 Messages par mois</h2><p id="year-month-sub"></p></div></div><div class="card-body"><div class="chart chart-sm" id="chart-year-months"></div></div></div>
+          <div class="form-grid">
+            <div class="card"><div class="card-head"><div><h2>🏆 Membres de l'année</h2><p>Messages envoyés</p></div></div><div class="card-body"><div class="rank" id="rank-year-users"></div></div></div>
+            <div class="card"><div class="card-head"><div><h2># Salons de l'année</h2><p>Messages envoyés</p></div></div><div class="card-body"><div class="rank" id="rank-year-channels"></div></div></div>
+          </div>
+          <div class="form-grid">
+            <div class="card"><div class="card-head"><div><h2>😂 Emojis de l'année</h2><p>Nombre de messages qui les contiennent</p></div></div><div class="card-body"><div class="rank" id="rank-year-emojis"></div></div></div>
+            <div class="card"><div class="card-head"><div><h2>🔊 Vocal de l'année</h2><p>Temps passé en salon vocal</p></div></div><div class="card-body"><div class="rank" id="rank-year-voice"></div></div></div>
+          </div>
+        </div>
+
         <div class="stats-section-row"><h3 class="stats-section">📈 Activité jour par jour <span>· enregistrée depuis la mise à jour</span></h3>      <div class="segmented" role="radiogroup" aria-label="Période">
         <label><input type="radio" name="stats_range" value="7" /><span>7 jours</span></label>
         <label><input type="radio" name="stats_range" value="30" checked /><span>30 jours</span></label>
@@ -831,6 +848,6 @@
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script id="page-data" type="application/json"><%- JSON.stringify(pageData).replace(/</g, '\\u003c') %></script>
 <script src="/static/guild.js?v=3"></script>
-<script src="/static/stats.js?v=3"></script>
+<script src="/static/stats.js?v=4"></script>
 </body>
 </html>
