@@ -142,26 +142,39 @@
     </div>
 
     <div class="today">
-      <div class="col">
+      <div class="col" style="grid-column:1 / -1">
         <div class="today-hero">
-          <div class="label">Modules actifs</div>
-          <div class="big-frac"><%= activeCount %><span>/<%= modules.length %></span></div>
-          <div class="segments"><% modules.forEach((m, i) => { %><i style="<%= m.on ? `background:${segColors[i % segColors.length]}` : '' %>"></i><% }) %></div>
+          <div class="label">Tout fonctionne ?</div>
+          <div class="ring-row">
+            <div class="ring" style="--p:<%= Math.round(activeCount / modules.length * 100) %>">
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a593ff"/><stop offset=".55" stop-color="#e48fd0"/><stop offset="1" stop-color="#f7a58a"/></linearGradient></defs>
+                <circle cx="60" cy="60" r="52" class="ring-track"/>
+                <circle cx="60" cy="60" r="52" class="ring-fill" pathLength="100" style="stroke-dasharray:<%= Math.max(activeCount ? 2 : 0, Math.round(activeCount / modules.length * 100)) %> 100"/>
+              </svg>
+              <span class="ring-val"><%= activeCount %>/<%= modules.length %></span>
+            </div>
+            <div>
+              <div class="ring-title"><%= activeCount %> sur <%= modules.length %> actifs</div>
+              <div class="ring-sub"><%= modules.length - activeCount === 0 ? 'Tout est en place' : `${modules.length - activeCount} module${modules.length - activeCount > 1 ? 's' : ''} à configurer` %></div>
+            </div>
+          </div>
           <div class="glass">
             <% if (nextModule) { %>
-              <div class="eyebrow iris-text">Prochaine étape</div>
+              <div class="eyebrow">Prochaine étape</div>
               <h2><%= nextModule.name %></h2>
               <p><%= nextModule.desc %></p>
-              <button class="btn" type="button" data-goto="<%= nextModule.tab %>" style="width:100%;justify-content:space-between;padding-right:5px">Configurer <span class="check" style="width:32px;height:32px"><%- icon('check') %></span></button>
+              <button class="btn btn-lg" type="button" data-goto="<%= nextModule.tab %>" style="width:100%;justify-content:space-between">Configurer <span class="check"><%- icon('check') %></span></button>
             <% } else { %>
-              <div class="eyebrow iris-text">Tout est en place</div>
-              <h2>12 modules actifs</h2>
-              <p>Ton serveur tourne à plein régime.</p>
+              <div class="eyebrow">Prochaine étape</div>
+              <h2>Voir les statistiques</h2>
+              <p>Tous les modules sont actifs : regarde comment vit ton serveur.</p>
+              <button class="btn btn-lg" type="button" data-goto="stats" style="width:100%;justify-content:space-between">Ouvrir les stats <span class="check"><%- icon('check') %></span></button>
             <% } %>
           </div>
         </div>
       </div>
-      <div class="col">
+      <div class="col" style="display:contents">
         <div class="card mini-card">
           <div class="head">Messages · 7 derniers jours</div>
           <div class="row">

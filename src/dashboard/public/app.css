@@ -458,13 +458,23 @@ input.switch::after { top: 3px; left: 3px; width: 18px; height: 18px; background
 /* Vue d'ensemble façon « Aujourd'hui » */
 .today { display: grid; grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .today .col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
-.today-hero { position: relative; min-height: 340px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: linear-gradient(90deg, rgba(0,0,0,.92) 0%, rgba(0,0,0,.55) 38%, rgba(0,0,0,0) 70%), #000 url("/static/holo.webp") 70% center / cover no-repeat; padding: 30px 32px; }
-.today-hero .label { color: #d4d4da; font-size: 14.5px; font-weight: 500; }
-.big-frac { font: 700 118px/0.95 var(--display); letter-spacing: -.07em; margin-top: 8px; }
-.big-frac span { color: rgba(255, 255, 255, .35); }
-.segments { position: absolute; left: 32px; bottom: 30px; display: flex; gap: 6px; }
-.segments i { width: 36px; height: 5px; border-radius: 9px; background: rgba(255, 255, 255, .15); }
-.today-hero .glass { position: absolute; right: 22px; bottom: 22px; width: min(290px, 48%); }
+.today-hero { position: relative; min-height: 330px; border-radius: 28px; overflow: hidden; border: 1px solid var(--border); background: linear-gradient(90deg, rgba(0,0,0,.9) 0%, rgba(0,0,0,.55) 30%, rgba(0,0,0,0) 60%), #000 url("/static/chrome.webp") 60% center / cover no-repeat; padding: 36px 40px; display: flex; flex-direction: column; justify-content: center; }
+.today-hero .label { position: absolute; top: 34px; left: 40px; color: #9a9aa2; font-size: 17px; font-weight: 500; letter-spacing: -.01em; }
+.ring-row { display: flex; align-items: center; gap: 34px; margin-top: 30px; }
+.ring { position: relative; width: 176px; height: 176px; flex: none; }
+.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring-track { fill: none; stroke: rgba(255, 255, 255, .08); stroke-width: 12; }
+.ring-fill { fill: none; stroke: url(#ringGrad); stroke-width: 12; stroke-linecap: round; transition: stroke-dasharray .6s ease; }
+.ring-val { position: absolute; inset: 0; display: grid; place-items: center; font: 700 46px/1 var(--display); letter-spacing: -.04em; }
+.ring-title { font: 700 30px/1.15 var(--display); letter-spacing: -.035em; }
+.ring-sub { color: #9a9aa2; font-size: 19px; margin-top: 4px; letter-spacing: -.01em; }
+.today-hero .glass { position: absolute; right: 40px; top: 50%; transform: translateY(-50%); width: min(400px, 44%); padding: 30px 32px; border-radius: 26px; background: rgba(14, 13, 19, .88); }
+.today-hero .glass .eyebrow { color: #a99bff; font-size: 16px; font-weight: 600; margin-bottom: 18px; }
+.today-hero .glass h2 { font-size: 26px; letter-spacing: -.035em; }
+.today-hero .glass p { color: #a1a1a8; font-size: 16px; line-height: 1.55; margin: 10px 0 22px; }
+.today-hero .glass .btn-lg { height: 58px; font-size: 17px; padding: 0 8px 0 26px; }
+.today-hero .glass .btn-lg .check { width: 42px; height: 42px; }
+.today-hero .glass .btn-lg .check svg { width: 18px; height: 18px; }
 .mini-card { padding: 22px 24px; }
 .mini-card .head { color: #d4d4da; font-size: 14.5px; font-weight: 500; }
 .mini-card .value { font: 700 46px/1.05 var(--display); letter-spacing: -.05em; margin-top: 14px; }
@@ -508,15 +518,18 @@ input.switch::after { top: 3px; left: 3px; width: 18px; height: 18px; background
   .sidebar { background: #000; position: sticky; top: 0; z-index: 20; height: auto; padding: 10px 12px; gap: 6px; border-right: 0; border-bottom: 1px solid var(--border); }
   .nav-item { padding: 9px 14px; border-radius: 999px; }
   .panel-head { flex-wrap: wrap; }
-  .today-hero { min-height: 0; padding: 24px; }
-  .segments { position: static; margin-top: 18px; }
-  .today-hero .glass { margin-top: 22px !important; }
+  .today-hero { min-height: 0; padding: 70px 22px 22px; }
+  .today-hero .label { left: 22px; top: 24px; }
+  .ring-row { margin-top: 0; gap: 20px; }
+  .ring { width: 120px; height: 120px; }
+  .ring-val { font-size: 32px; }
+  .ring-title { font-size: 22px; }
+  .ring-sub { font-size: 15px; }
+  .today-hero .glass { position: static; transform: none; width: auto; margin-top: 24px; padding: 22px; }
   .side-card, .logo { display: none; }
   .main { padding: 24px 16px 64px; }
   h1, .panel-head h1 { font-size: 32px; }
   .hero h1 { font-size: 42px; }
-  .big-frac { font-size: 96px; }
-  .today-hero .glass { position: static; width: auto; }
   .hero-banner { flex-direction: column; align-items: stretch; }
   .features { grid-template-columns: 1fr; }
   .task .t-desc { display: none; }
