@@ -1,6 +1,7 @@
 // src/features/automod.js
 import {
   PermissionFlagsBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, Events,
+  ContextMenuCommandBuilder, ApplicationCommandType, InteractionContextType,
 } from 'discord.js';
 import { createCanvas, loadImage } from 'canvas';
 import ScamImage from '../models/ScamImage.js';
@@ -371,6 +372,103 @@ export async function handleAutomodButton(interaction) {
   }
 }
 export const isAutomodButton = (i) => i.isButton() && i.customId.startsWith('am:');
+
+// ─── Clic droit → Applications → « Signaler une arnaque » ─────────────────────
+
+export const REPORT_SCAM_NAME = 'Signaler une arnaque';
+export const reportScamCommand = new ContextMenuCommandBuilder()
+  .setName(REPORT_SCAM_NAME)
+  .setType(ApplicationCommandType.Message)
+  .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
+  .setContexts(InteractionContextType.Guild);
+
+/**
+ * Un modo signale un message d'arnaque que le bot n'a pas détecté :
+ * les images sont apprises (bloquées partout ensuite), le message et les autres envois récents
+ * du compte avec image ou lien sont effacés, et l'auteur est sanctionné comme un compte piraté.
+ */
+export async function handleReportScam(interaction) {
+  if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageMessages)) {
+    return interaction.reply({ content: '🚫 Il faut la permission « Gérer les messages ».', flags: MessageFlags.Ephemeral });
+  }
+  const message = interaction.targetMessage;
+  if (message.author.id === interaction.client.user.id || message.author.bot) {
+    return interaction.reply({ content: '🤖 On ne peut pas signaler un message de bot.', flags: MessageFlags.Ephemeral });
+  }
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+  // 1. Apprendre les images (miniature via le proxy Discord, sinon l'image d'origine)
+  const images = imageAttachments(message);
+  const hashes = [];
+  for (const a of images) {
+    const h = (await imageHash(thumbUrl(a))) || (await imageHash(a.url));
+    if (h) hashes.push(h);
+  }
+  let learned = 0;
+  for (const hash of hashes) {
+    const r = await ScamImage.updateOne({ hash }, { $setOnInsert: { hash, guildId: message.guildId, addedBy: interaction.user.id } }, { upsert: true }).catch(() => null);
+    if (r?.upsertedCount) learned++;
+  }
+  if (hashes.length) await loadScamHashes();
+
+  // 2. Effacer le message et les autres envois récents du compte avec image ou lien
+  const key = `${message.guildId}:${message.author.id}`;
+  const others = (recent.get(key) || []).filter(m => m.risky && m.id !== message.id);
+  let deleted = (await message.delete().then(() => 1).catch(() => 0));
+  for (const m of others) {
+    if (await message.guild.channels.cache.get(m.channelId)?.messages?.delete(m.id).then(() => true).catch(() => false)) deleted++;
+  }
+  recent.delete(key);
+
+  // 3. Sanctionner l'auteur avec les réglages « Comptes piratés » (exclusion 24 h par défaut)
+  const conf = await getGuildConfig(message.guildId).catch(() => null);
+  const automod = conf?.automod || {};
+  const rule = rulesOf(automod).hacked || {};
+  const member = message.member || await message.guild.members.fetch(message.author.id).catch(() => null);
+  const action = rule.action || 'timeout';
+  const minutes = Math.min(40320, Math.max(1, Number(rule.timeoutMinutes) || 1440));
+  const reason = `Arnaque signalée par ${interaction.user.tag}`;
+  let done = 'aucune sanction (membre parti ou rôle trop haut)';
+  if (member && member.id !== message.guild.ownerId) {
+    if (action === 'ban' && member.bannable) { await member.ban({ reason, deleteMessageSeconds: 3600 }).catch(() => {}); done = 'banni'; }
+    else if (action === 'kick' && member.kickable) { await member.kick(reason).catch(() => {}); done = 'expulsé'; }
+    else if (member.moderatable) { await member.timeout(minutes * 60000, reason).catch(() => {}); done = `exclu ${minutes >= 60 ? `${Math.round(minutes / 60)} h` : `${minutes} min`}`; }
+  }
+  if (rule.dm !== false && member) {
+    await message.author.send({
+      content: `⚠️ **Ton compte semble avoir été piraté** : un message d'arnaque a été envoyé depuis ton compte sur **${message.guild.name}**.\n`
+        + '1. Change ton mot de passe Discord tout de suite.\n2. Active la double authentification (Paramètres → Mon compte).\n'
+        + '3. Déconnecte les autres sessions (Paramètres → Appareils).\nLes modérateurs du serveur ont été prévenus.',
+    }).catch(() => {});
+  }
+
+  // 4. Trace dans le salon de signalement
+  const embed = new EmbedBuilder()
+    .setColor(0xda373c)
+    .setAuthor({ name: message.author.tag, iconURL: message.author.displayAvatarURL() })
+    .setTitle('🧠 Arnaque signalée manuellement')
+    .setDescription(message.content ? `>>> ${message.content.slice(0, 700)}` : `*${images.length} image(s), pas de texte*`)
+    .addFields(
+      { name: 'Membre', value: `${message.author} (\`${message.author.id}\`)`, inline: true },
+      { name: 'Sanction', value: done, inline: true },
+      { name: 'Messages effacés', value: String(deleted), inline: true },
+      { name: 'Signalé par', value: `${interaction.user}`, inline: true },
+      { name: 'Images apprises', value: hashes.length ? `${learned} nouvelle(s) sur ${hashes.length}` : images.length ? 'images illisibles' : 'aucune (pas d\'image)', inline: true },
+    )
+    .setTimestamp();
+  if (images[0]) embed.setThumbnail(images[0].proxyURL);
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`am:release:${message.author.id}`).setLabel('Débloquer').setEmoji('🔓').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(`am:ban:${message.author.id}`).setLabel('Bannir').setEmoji('🔨').setStyle(ButtonStyle.Danger),
+  );
+  await sendLog(message.guild, automod, { embeds: [embed], components: [row] });
+
+  const imgText = images.length
+    ? (hashes.length ? `🧠 ${hashes.length} image(s) mémorisée(s)${learned < hashes.length ? ` (${hashes.length - learned} déjà connue(s))` : ''} : elles seront bloquées dès leur prochain envoi${rule.enabled ? '' : ', **à condition d\'activer « Comptes piratés » dans l\'auto-modération**'}.` : '⚠️ Impossible de lire les images (elles ont peut-être déjà été supprimées).')
+    : 'ℹ️ Pas d\'image dans ce message : rien à apprendre.';
+  LOG(`Arnaque signalée par ${interaction.user.tag} : ${message.author.tag}, ${hashes.length} image(s), ${deleted} message(s) effacé(s).`);
+  return interaction.editReply(`✅ Message${deleted > 1 ? 's' : ''} effacé${deleted > 1 ? 's' : ''} (${deleted}), auteur ${done}.\n${imgText}`);
+}
 
 // ─── Invitations de son propre serveur ────────────────────────────────────────
 
