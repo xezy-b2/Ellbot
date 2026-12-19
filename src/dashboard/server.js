@@ -26,6 +26,7 @@ import { sendYouTubeTest } from '../jobs/socialNotifier.js';
 import { sendFreeGamesTest } from '../jobs/freeGames.js';
 import { sendKickTest, normalizeKickSlug } from '../jobs/kickNotifier.js';
 import { getGuildStats } from '../features/stats.js';
+import { rulesOf } from '../features/automod.js';
 import { upcomingBirthdays, formatDate } from '../features/birthdays.js';
 import { DATA_DIR, UPLOADS_DIR } from '../paths.js';
 
@@ -432,28 +433,35 @@ app.post('/dashboard/:guildId/automod/save', async (req, res) => {
   const ids = (v) => splitList(v, /[\s,]+/).filter(x => /^\d{17,20}$/.test(x));
   const pick = (v, allowed, d) => (allowed.includes(v) ? v : d);
 
+  const num = (v, d, min, max) => Math.min(max, Math.max(min, toInt(v, d)));
+  const msgAction = (k, d = 'warn') => pick(b[`${k}_action`], ['delete', 'warn', 'timeout', 'kick'], d);
+  const base = (k, d) => ({ enabled: onToBool(b[`${k}_enabled`]), action: msgAction(k, d), timeoutMinutes: num(b[`${k}_timeoutMinutes`], 10, 1, 40320) });
+
   const conf = await getOrCreateConf(guildId);
   conf.automod = {
     enabled: onToBool(b.automod_enabled),
     modLogChannelId: snowflakeOrEmpty(b.automod_modLogChannelId) || null,
     ignoredChannels: ids(b.automod_ignoredChannels),
     ignoredRoles: ids(b.automod_ignoredRoles),
-    antiSpam: {
-      enabled: onToBool(b.antiSpam_enabled),
-      limit: Math.min(50, Math.max(2, toInt(b.antiSpam_limit, 5))),
-      timeframe: Math.min(120, Math.max(1, toInt(b.antiSpam_timeframe, 7))),
-      action: pick(b.antiSpam_action, ['none', 'warn', 'mute', 'kick'], 'warn'),
-      punishmentTime: Math.min(2419200, Math.max(10, toInt(b.antiSpam_punishmentTime, 600))),
-    },
-    badWords: {
-      enabled: onToBool(b.badWords_enabled),
-      list: splitList(b.badWords_list, ',').slice(0, 500),
-      action: pick(b.badWords_action, ['delete', 'delete_warn', 'mute', 'kick'], 'delete_warn'),
-    },
-    antiLinks: {
-      enabled: onToBool(b.antiLinks_enabled),
-      allowInvites: onToBool(b.antiLinks_allowInvites),
-      allowedDomains: splitList(b.antiLinks_allowedDomains, /[\n,]+/).map(d => d.toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '')).slice(0, 200),
+    rules: {
+      words: { ...base('words'), list: splitList(b.words_list, /[\n,]+/).slice(0, 500), wholeWord: onToBool(b.words_wholeWord) },
+      invites: { ...base('invites'), allowOwn: onToBool(b.invites_allowOwn) },
+      links: { ...base('links'), allowedDomains: splitList(b.links_allowedDomains, /[\n,\s]+/).map(d => d.toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '')).slice(0, 200) },
+      caps: { ...base('caps'), percent: num(b.caps_percent, 70, 50, 100), minLength: num(b.caps_minLength, 12, 4, 500) },
+      emojis: { ...base('emojis'), max: num(b.emojis_max, 10, 1, 100) },
+      mentions: { ...base('mentions', 'timeout'), max: num(b.mentions_max, 5, 1, 50) },
+      pings: { ...base('pings'), users: ids(b.pings_users), roles: ids(b.pings_roles), allowReplies: onToBool(b.pings_allowReplies) },
+      spam: { ...base('spam', 'timeout'), limit: num(b.spam_limit, 5, 2, 50), seconds: num(b.spam_seconds, 7, 1, 120), duplicates: num(b.spam_duplicates, 3, 0, 20) },
+      markdown: { ...base('markdown', 'delete'), maxSpoilers: num(b.markdown_maxSpoilers, 5, 0, 100), blockHeadings: onToBool(b.markdown_blockHeadings), maxCodeLines: num(b.markdown_maxCodeLines, 30, 0, 500) },
+      accountAge: {
+        enabled: onToBool(b.accountAge_enabled), days: num(b.accountAge_days, 7, 1, 365),
+        action: pick(b.accountAge_action, ['kick', 'ban', 'timeout'], 'kick'), timeoutMinutes: num(b.accountAge_timeoutMinutes, 1440, 1, 40320), dm: onToBool(b.accountAge_dm),
+      },
+      hacked: {
+        enabled: onToBool(b.hacked_enabled), channels: num(b.hacked_channels, 3, 2, 20), seconds: num(b.hacked_seconds, 60, 5, 600),
+        keywords: onToBool(b.hacked_keywords), learnedImages: onToBool(b.hacked_learnedImages),
+        action: pick(b.hacked_action, ['timeout', 'kick', 'ban'], 'timeout'), timeoutMinutes: num(b.hacked_timeoutMinutes, 1440, 1, 40320), dm: onToBool(b.hacked_dm),
+      },
     },
   };
   await conf.save();
@@ -1100,6 +1108,7 @@ app.get('/dashboard/:guildId', async (req, res) => {
   }));
 
   res.render('guild', {
+    amRules: rulesOf(conf?.automod || {}),
     user,
     guild,
     conf,

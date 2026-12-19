@@ -393,3 +393,33 @@
     fillPanel(selectPanel.value);
   }
 })();
+
+// ─── Auto-modération : roue des réglages, état des cartes, champs conditionnels ───
+(() => {
+  const panel = document.getElementById('panel-automod');
+  if (!panel) return;
+  panel.querySelectorAll('.am-rule').forEach(card => {
+    const gear = card.querySelector('.am-gear');
+    const box = card.querySelector('.am-settings');
+    const sw = card.querySelector('.am-head .switch');
+    gear?.addEventListener('click', () => {
+      box.hidden = !box.hidden;
+      gear.setAttribute('aria-expanded', String(!box.hidden));
+      card.classList.toggle('open', !box.hidden);
+    });
+    sw?.addEventListener('change', () => {
+      card.classList.toggle('is-on', sw.checked);
+      // à l'activation, on ouvre les réglages pour montrer ce qui est configurable
+      if (sw.checked && box.hidden) gear.click();
+    });
+  });
+  // data-show-if="champ=valeur" : affiche le champ seulement pour cette valeur
+  const conds = [...panel.querySelectorAll('[data-show-if]')];
+  const refresh = () => conds.forEach(el => {
+    const [name, val] = el.dataset.showIf.split('=');
+    const input = panel.querySelector(`[name="${name}"]`);
+    el.hidden = input ? input.value !== val : false;
+  });
+  panel.addEventListener('change', refresh);
+  refresh();
+})();
