@@ -338,8 +338,7 @@ input[type=time] { max-width: 180px; color-scheme: dark; }
 .kpi-emoji { width: 30px; height: 30px; vertical-align: middle; }
 
 
-/* =========================================================
-   KAIZEN — noir, cartes arrondies, pilules blanches, irisé
+/* ==================================================   KAIZEN — noir, cartes arrondies, pilules blanches, irisé
    ========================================================= */
 body { font-size: 15px; letter-spacing: -.005em; font-feature-settings: "cv11", "ss01", "tnum"; }
 h1, h2, .stat strong, .brand, .hero h1, .center-box .code { font-family: var(--display); }
@@ -534,3 +533,30 @@ input.switch::after { top: 3px; left: 3px; width: 18px; height: 18px; background
   .features { grid-template-columns: 1fr; }
   .task .t-desc { display: none; }
 }
+=======
+/* ===== Auto-modération ===== */
+.am-master { padding: 0; }
+.am-master-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 26px 28px; font-size: 17px; font-weight: 500; cursor: pointer; }
+.am-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.am-rule { padding: 0; transition: border-color .15s; }
+.am-rule.is-on { border-color: var(--border-strong); }
+.am-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 22px 24px; }
+.am-head h2 { font-size: 17px; margin: 0 0 6px; }
+.am-head p { color: var(--muted); font-size: 14px; line-height: 1.5; margin: 0; }
+.am-ctrl { display: flex; align-items: center; gap: 12px; flex: none; }
+.am-gear { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-size: 18px; cursor: pointer; display: grid; place-items: center; transition: color .15s; }
+.am-gear:hover { color: var(--text); border-color: var(--border-strong); }
+.am-gear span { display: block; transition: transform .25s; }
+.am-rule.open .am-gear { color: var(--text); border-color: var(--border-strong); }
+.am-rule.open .am-gear span { transform: rotate(90deg); }
+.am-settings { padding: 4px 24px 22px; display: flex; flex-direction: column; gap: 14px; border-top: 1px solid var(--border); padding-top: 18px; }
+.am-hacked { border-color: rgba(218, 55, 60, .35); }
+.am-hacked.is-on { border-color: rgba(218, 55, 60, .6); }
+.am-hacked .am-head h2 { font-size: 19px; }
+select[multiple] { padding: 6px; min-height: 120px; background-image: none; }
+select[multiple] option { padding: 6px 8px; border-radius: 6px; }
+@media (max-width: 900px) { .am-grid { grid-template-columns: 1fr; } }
+
+.am-hacked { border-color: rgba(255, 107, 107, .22); }
+.am-hacked.is-on { border-color: rgba(255, 107, 107, .45); }
+.am-master-row { font-family: var(--display); font-weight: 600; letter-spacing: -.02em; }

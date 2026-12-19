@@ -29,6 +29,90 @@ const AutomodSchema = new mongoose.Schema({
     allowedDomains: { type: [String], default: [] } // Domaines à mettre en liste blanche
   },
   
+  // ── Règles (nouvelle version) ──
+  // action des règles « message » : delete | warn (supprimer + avertir) | timeout (+ exclusion temporaire) | kick
+  rules: {
+    words: {
+      enabled: { type: Boolean, default: false },
+      list: { type: [String], default: [] },
+      wholeWord: { type: Boolean, default: true },
+      action: { type: String, default: 'warn' },
+      timeoutMinutes: { type: Number, default: 10 },
+    },
+    invites: {
+      enabled: { type: Boolean, default: false },
+      allowOwn: { type: Boolean, default: true },
+      action: { type: String, default: 'warn' },
+      timeoutMinutes: { type: Number, default: 10 },
+    },
+    links: {
+      enabled: { type: Boolean, default: false },
+      allowedDomains: { type: [String], default: [] },
+      action: { type: String, default: 'warn' },
+      timeoutMinutes: { type: Number, default: 10 },
+    },
+    caps: {
+      enabled: { type: Boolean, default: false },
+      percent: { type: Number, default: 70 },
+      minLength: { type: Number, default: 12 },
+      action: { type: String, default: 'warn' },
+      timeoutMinutes: { type: Number, default: 10 },
+    },
+    emojis: {
+      enabled: { type: Boolean, default: false },
+      max: { type: Number, default: 10 },
+      action: { type: String, default: 'warn' },
+      timeoutMinutes: { type: Number, default: 10 },
+    },
+    mentions: {
+      enabled: { type: Boolean, default: false },
+      max: { type: Number, default: 5 },
+      action: { type: String, default: 'timeout' },
+      timeoutMinutes: { type: Number, default: 10 },
+    },
+    pings: {
+      enabled: { type: Boolean, default: false },
+      users: { type: [String], default: [] },
+      roles: { type: [String], default: [] },
+      allowReplies: { type: Boolean, default: true },
+      action: { type: String, default: 'warn' },
+      timeoutMinutes: { type: Number, default: 10 },
+    },
+    spam: {
+      enabled: { type: Boolean, default: false },
+      limit: { type: Number, default: 5 },
+      seconds: { type: Number, default: 7 },
+      duplicates: { type: Number, default: 3 },
+      action: { type: String, default: 'timeout' },
+      timeoutMinutes: { type: Number, default: 10 },
+    },
+    markdown: {
+      enabled: { type: Boolean, default: false },
+      maxSpoilers: { type: Number, default: 5 },
+      blockHeadings: { type: Boolean, default: true },
+      maxCodeLines: { type: Number, default: 30 },
+      action: { type: String, default: 'delete' },
+      timeoutMinutes: { type: Number, default: 10 },
+    },
+    accountAge: {
+      enabled: { type: Boolean, default: false },
+      days: { type: Number, default: 7 },
+      action: { type: String, default: 'kick' }, // kick | ban | timeout
+      timeoutMinutes: { type: Number, default: 1440 },
+      dm: { type: Boolean, default: true },
+    },
+    hacked: {
+      enabled: { type: Boolean, default: false },
+      channels: { type: Number, default: 3 },   // même message dans X salons…
+      seconds: { type: Number, default: 60 },   // …en Y secondes
+      keywords: { type: Boolean, default: true },
+      learnedImages: { type: Boolean, default: true },
+      action: { type: String, default: 'timeout' }, // timeout | kick | ban
+      timeoutMinutes: { type: Number, default: 1440 },
+      dm: { type: Boolean, default: true },
+    },
+  },
+
   // Paramètres généraux
   ignoredChannels: { type: [String], default: [] }, // Canaux ignorés par l'automod
   ignoredRoles: { type: [String], default: [] },     // Rôles ignorés par l'automod

@@ -17,7 +17,7 @@ import UserXP from './models/UserXP.js';
 import { levelFromXP } from './utils/xp.js';
 import generateRankCard from './utils/generateRankCard.js';
 import { handleTicketInteraction, handleTicketCloseInteraction, handleTicketClaimInteraction } from './features/tickets.js';
-import { handleAutomod } from './features/automod.js';
+import { handleAutomod, startAutomod, handleAutomodButton, isAutomodButton } from './features/automod.js';
 import { syncLevelRoles } from './features/levelRoles.js';
 import { reportError, reportInfo } from './utils/alerts.js';
 import { getGuildConfig } from './utils/configCache.js';
@@ -73,6 +73,7 @@ client.once(Events.ClientReady, async () => {
   await registerApplicationCommands(client);
   startSchedulers(client);
   startStats(client);
+  startAutomod(client);
   reportInfo('✅ Bot démarré', `Connecté en tant que **${client.user.tag}** sur ${client.guilds.cache.size} serveur(s).`);
 });
 
@@ -103,6 +104,12 @@ async function replyError(interaction, content) {
 
 client.on(Events.InteractionCreate, async (interaction) => {
   try {
+    // Auto-modération : boutons des alertes « compte piraté » (am:…)
+    if (isAutomodButton(interaction)) {
+      await handleAutomodButton(interaction);
+      return;
+    }
+
     // Wrapped : boutons ◀ ▶ (customId en wr:…)
     if (isWrappedButton(interaction)) {
       await handleWrappedButton(interaction);

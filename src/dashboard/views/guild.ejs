@@ -15,6 +15,7 @@
     `<option value="">${esc(empty)}</option>` +
     roleList.map(r => `<option value="${esc(r.id)}"${r.id === selected ? ' selected' : ''}>@ ${esc(r.name)}</option>`).join('');
   const checked = (v) => (v ? 'checked' : '');
+  const multiOptions = (list, selected = []) => list.map(x => `<option value="${esc(x.id)}"${selected.includes(x.id) ? ' selected' : ''}>${x.name}</option>`).join('');
 
   const w = conf?.welcome || {};
   const gb = conf?.goodbye || {};
@@ -890,57 +891,116 @@
 
   <!-- ===== Auto-modération ===== -->
   <section class="panel" id="panel-automod">
+    <%
+      const R = (typeof amRules !== 'undefined' && amRules) || {};
+      const rv = (k, f, d) => (R[k] && R[k][f] !== undefined ? R[k][f] : d);
+      const actionSelect = (k, d = 'warn') => `<div class="field"><label>Action</label><select name="${k}_action">` +
+        [['delete', 'Supprimer le message'], ['warn', 'Supprimer + avertir'], ['timeout', 'Supprimer + exclusion temporaire'], ['kick', 'Supprimer + expulser']]
+          .map(([v, l]) => `<option value="${v}"${rv(k, 'action', d) === v ? ' selected' : ''}>${l}</option>`).join('') +
+        `</select></div><div class="field" data-show-if="${k}_action=timeout"><label>Durée de l'exclusion (minutes)</label><input type="number" min="1" max="40320" name="${k}_timeoutMinutes" value="${rv(k, 'timeoutMinutes', 10)}" /></div>`;
+      const ruleCards = [
+        { k: 'words', t: 'Vocabulaire interdit', d: 'Détection de mots ou vocabulaire interdit.' },
+        { k: 'invites', t: 'Invitations Discord', d: 'Détection de liens d\'invitations Discord.' },
+        { k: 'links', t: 'Liens externes', d: 'Détection de l\'utilisation de liens externes.' },
+        { k: 'caps', t: 'Majuscules excessives', d: 'Détection de l\'utilisation abusive de majuscules.' },
+        { k: 'emojis', t: 'Émojis excessifs', d: 'Détection de l\'utilisation abusive d\'émojis.' },
+        { k: 'mentions', t: 'Mentions excessives', d: 'Détection de l\'utilisation abusive de mentions.' },
+        { k: 'pings', t: 'Pings interdits', d: 'Protège des membres/rôles précis contre les mentions.' },
+        { k: 'spam', t: 'Spam de messages', d: 'Détection de l\'envoi massif de messages.' },
+        { k: 'markdown', t: 'Markdown interdit', d: 'Détection de spoilers, titres et blocs de code abusifs.' },
+        { k: 'accountAge', t: 'Âge minimum du compte', d: 'Rejette les nouveaux membres dont le compte Discord est trop récent (anti-raid).' },
+      ];
+    %>
     <div class="panel-head">
-      <div><h1>Auto-modération</h1><p>Les membres ayant la permission « Gérer les messages » ne sont jamais filtrés.</p></div>
+      <div><h1>Auto-modération</h1><p>Les membres ayant la permission « Gérer les messages » ne sont pas filtrés (sauf par la détection des comptes piratés).</p></div>
       <span class="chip <%= am.enabled ? 'on' : '' %>"><%= am.enabled ? 'Actif' : 'Inactif' %></span>
     </div>
-    <form class="stack" method="post" action="/dashboard/<%= guild.id %>/automod/save" style="max-width:860px">
-      <div class="card"><div class="card-body stack">
-        <label class="toggle-row"><span class="toggle-text"><strong>Activer l'auto-modération</strong><span>Interrupteur général des règles ci-dessous</span></span><input type="checkbox" class="switch" name="automod_enabled" value="on" <%= checked(am.enabled) %> /></label>
-        <div class="field"><label>Salon où signaler les actions</label><select name="automod_modLogChannelId"><%- channelOptions(am.modLogChannelId) %></select></div>
-        <div class="form-grid">
-          <div class="field"><label>Salons ignorés (IDs)</label><input type="text" name="automod_ignoredChannels" placeholder="123…, 456…" value="<%= (am.ignoredChannels || []).join(', ') %>" /></div>
-          <div class="field"><label>Rôles ignorés (IDs)</label><input type="text" name="automod_ignoredRoles" placeholder="123…, 456…" value="<%= (am.ignoredRoles || []).join(', ') %>" /></div>
-        </div>
-      </div></div>
+    <form class="stack" method="post" action="/dashboard/<%= guild.id %>/automod/save">
+      <div class="card am-master">
+        <label class="am-master-row"><span>Activer l'auto-modération (interrupteur général)</span><input type="checkbox" class="switch" name="automod_enabled" value="on" <%= checked(am.enabled) %> /></label>
+      </div>
 
-      <div class="card">
-        <div class="card-head"><div><h2>🤬 Mots interdits</h2></div><input type="checkbox" class="switch" name="badWords_enabled" value="on" <%= checked(am.badWords?.enabled) %> aria-label="Activer les mots interdits" /></div>
-        <div class="card-body stack">
-          <div class="field"><label>Liste (séparée par des virgules)</label><textarea name="badWords_list" placeholder="mot1, mot2, expression interdite"><%= (am.badWords?.list || []).join(', ') %></textarea></div>
-          <div class="field" style="max-width:320px"><label>Action</label>
-            <select name="badWords_action">
-              <% [['delete', 'Supprimer'], ['delete_warn', 'Supprimer + avertir'], ['mute', 'Supprimer + timeout'], ['kick', 'Supprimer + expulser']].forEach(([v, l]) => { %>
-                <option value="<%= v %>" <%= (am.badWords?.action || 'delete_warn') === v ? 'selected' : '' %>><%= l %></option>
-              <% }) %>
-            </select>
+      <!-- Comptes piratés -->
+      <div class="card am-rule am-hacked <%= rv('hacked', 'enabled', false) ? 'is-on' : '' %>">
+        <div class="am-head">
+          <div><h2>Comptes piratés</h2><p>Bloque les comptes hackés qui envoient des arnaques (images « MrBeast », faux Nitro, crypto…) : messages effacés partout, membre exclu et prévenu en MP.</p></div>
+          <div class="am-ctrl">
+            <button class="am-gear" type="button" aria-label="Réglages" aria-expanded="false"><span>⚙︎</span></button>
+            <input type="checkbox" class="switch" name="hacked_enabled" value="on" <%= checked(rv('hacked', 'enabled', false)) %> aria-label="Activer" />
           </div>
         </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head"><div><h2>🔗 Anti-liens</h2></div><input type="checkbox" class="switch" name="antiLinks_enabled" value="on" <%= checked(am.antiLinks?.enabled) %> aria-label="Activer l'anti-liens" /></div>
-        <div class="card-body stack">
-          <label class="toggle-row"><span class="toggle-text"><strong>Autoriser les invitations Discord</strong></span><input type="checkbox" class="switch" name="antiLinks_allowInvites" value="on" <%= checked(am.antiLinks?.allowInvites) %> /></label>
-          <div class="field"><label>Sites autorisés (un par ligne)</label><textarea name="antiLinks_allowedDomains" placeholder="youtube.com&#10;twitch.tv"><%= (am.antiLinks?.allowedDomains || []).join('\n') %></textarea><span class="hint">Les sous-domaines sont inclus (youtube.com autorise music.youtube.com).</span></div>
+        <div class="am-settings" hidden>
+          <div class="form-grid">
+            <div class="field"><label>Même message (avec image ou lien) dans</label><div class="inline"><input type="number" min="2" max="20" name="hacked_channels" value="<%= rv('hacked', 'channels', 3) %>" style="max-width:90px" /><span class="muted">salons en</span><input type="number" min="5" max="600" name="hacked_seconds" value="<%= rv('hacked', 'seconds', 60) %>" style="max-width:90px" /><span class="muted">secondes</span></div></div>
+            <div class="field"><label>Sanction</label><select name="hacked_action">
+              <% [['timeout', 'Exclusion temporaire (recommandé)'], ['kick', 'Expulsion'], ['ban', 'Bannissement']].forEach(([v, l]) => { %><option value="<%= v %>" <%= rv('hacked', 'action', 'timeout') === v ? 'selected' : '' %>><%= l %></option><% }) %>
+            </select></div>
+            <div class="field" data-show-if="hacked_action=timeout"><label>Durée de l'exclusion (minutes)</label><input type="number" min="1" max="40320" name="hacked_timeoutMinutes" value="<%= rv('hacked', 'timeoutMinutes', 1440) %>" /><span class="hint">1440 = 24 h, le temps que le membre récupère son compte.</span></div>
+          </div>
+          <label class="toggle-row"><span class="toggle-text"><strong>Textes d'arnaque connus</strong><span>« MrBeast », « free nitro », « $2500 », « withdraw », « casino bonus »… avec une image ou un lien</span></span><input type="checkbox" class="switch" name="hacked_keywords" value="on" <%= checked(rv('hacked', 'keywords', true)) %> /></label>
+          <label class="toggle-row"><span class="toggle-text"><strong>Images apprises</strong><span>Bloque les images marquées « C'est une arnaque » depuis une alerte, même légèrement modifiées</span></span><input type="checkbox" class="switch" name="hacked_learnedImages" value="on" <%= checked(rv('hacked', 'learnedImages', true)) %> /></label>
+          <label class="toggle-row"><span class="toggle-text"><strong>Prévenir le membre en MP</strong><span>Explique comment sécuriser son compte (mot de passe, double authentification)</span></span><input type="checkbox" class="switch" name="hacked_dm" value="on" <%= checked(rv('hacked', 'dm', true)) %> /></label>
+          <p class="hint">Les alertes arrivent dans le salon de signalement (plus bas) avec les boutons <b>Débloquer</b>, <b>Bannir</b> et <b>C'est une arnaque</b>.</p>
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-head"><div><h2>🚫 Anti-spam</h2></div><input type="checkbox" class="switch" name="antiSpam_enabled" value="on" <%= checked(am.antiSpam?.enabled) %> aria-label="Activer l'anti-spam" /></div>
-        <div class="card-body stack">
-          <div class="form-grid-3">
-            <div class="field"><label>Messages max</label><input type="number" min="2" max="50" name="antiSpam_limit" value="<%= am.antiSpam?.limit ?? 5 %>" /></div>
-            <div class="field"><label>En (secondes)</label><input type="number" min="1" max="120" name="antiSpam_timeframe" value="<%= am.antiSpam?.timeframe ?? 7 %>" /></div>
-            <div class="field"><label>Action</label>
-              <select name="antiSpam_action">
-                <% [['none', 'Aucune'], ['warn', 'Avertir'], ['mute', 'Timeout'], ['kick', 'Expulser']].forEach(([v, l]) => { %>
-                  <option value="<%= v %>" <%= (am.antiSpam?.action || 'warn') === v ? 'selected' : '' %>><%= l %></option>
-                <% }) %>
-              </select>
+      <div class="am-grid">
+        <% ruleCards.forEach(({ k, t, d }) => { const on = rv(k, 'enabled', false); %>
+          <div class="card am-rule <%= on ? 'is-on' : '' %>">
+            <div class="am-head">
+              <div><h2><%= t %></h2><p><%= d %></p></div>
+              <div class="am-ctrl">
+                <button class="am-gear" type="button" aria-label="Réglages : <%= t %>" aria-expanded="false"><span>⚙︎</span></button>
+                <input type="checkbox" class="switch" name="<%= k %>_enabled" value="on" <%= checked(on) %> aria-label="Activer : <%= t %>" />
+              </div>
+            </div>
+            <div class="am-settings" hidden>
+              <% if (k === 'words') { %>
+                <div class="field"><label>Mots ou expressions (un par ligne ou séparés par des virgules)</label><textarea name="words_list" placeholder="mot1&#10;expression interdite"><%= (rv('words', 'list', []) || []).join('\n') %></textarea><span class="hint">Majuscules et accents ignorés.</span></div>
+                <label class="toggle-row"><span class="toggle-text"><strong>Mot entier uniquement</strong><span>Sinon « con » bloquerait aussi « content »</span></span><input type="checkbox" class="switch" name="words_wholeWord" value="on" <%= checked(rv('words', 'wholeWord', true)) %> /></label>
+              <% } else if (k === 'invites') { %>
+                <label class="toggle-row"><span class="toggle-text"><strong>Autoriser les invitations de ce serveur</strong></span><input type="checkbox" class="switch" name="invites_allowOwn" value="on" <%= checked(rv('invites', 'allowOwn', true)) %> /></label>
+              <% } else if (k === 'links') { %>
+                <div class="field"><label>Sites autorisés (un par ligne)</label><textarea name="links_allowedDomains" placeholder="youtube.com&#10;twitch.tv&#10;tenor.com"><%= (rv('links', 'allowedDomains', []) || []).join('\n') %></textarea><span class="hint">Les sous-domaines sont inclus. Les invitations Discord ont leur propre règle.</span></div>
+              <% } else if (k === 'caps') { %>
+                <div class="form-grid"><div class="field"><label>Seuil de majuscules (%)</label><input type="number" min="50" max="100" name="caps_percent" value="<%= rv('caps', 'percent', 70) %>" /></div><div class="field"><label>À partir de (lettres)</label><input type="number" min="4" max="500" name="caps_minLength" value="<%= rv('caps', 'minLength', 12) %>" /><span class="hint">Ignore « OK », « MDR »…</span></div></div>
+              <% } else if (k === 'emojis') { %>
+                <div class="field"><label>Émojis maximum par message</label><input type="number" min="1" max="100" name="emojis_max" value="<%= rv('emojis', 'max', 10) %>" /></div>
+              <% } else if (k === 'mentions') { %>
+                <div class="field"><label>Mentions maximum par message</label><input type="number" min="1" max="50" name="mentions_max" value="<%= rv('mentions', 'max', 5) %>" /><span class="hint">Membres, rôles et @everyone comptent.</span></div>
+              <% } else if (k === 'pings') { %>
+                <div class="field"><label>Rôles protégés</label><select name="pings_roles" multiple size="5"><%- multiOptions(roleList.map(r => ({ id: r.id, name: '@ ' + esc(r.name) })), rv('pings', 'roles', [])) %></select><span class="hint">Ctrl / Cmd + clic pour en choisir plusieurs.</span></div>
+                <div class="field"><label>Membres protégés (IDs)</label><input type="text" name="pings_users" placeholder="123456789012345678, …" value="<%= (rv('pings', 'users', []) || []).join(', ') %>" /><span class="hint">Clic droit sur un membre → « Copier l'identifiant ».</span></div>
+                <label class="toggle-row"><span class="toggle-text"><strong>Autoriser les réponses</strong><span>Répondre à un de leurs messages ne compte pas comme un ping</span></span><input type="checkbox" class="switch" name="pings_allowReplies" value="on" <%= checked(rv('pings', 'allowReplies', true)) %> /></label>
+              <% } else if (k === 'spam') { %>
+                <div class="form-grid"><div class="field"><label>Messages maximum</label><input type="number" min="2" max="50" name="spam_limit" value="<%= rv('spam', 'limit', 5) %>" /></div><div class="field"><label>En (secondes)</label><input type="number" min="1" max="120" name="spam_seconds" value="<%= rv('spam', 'seconds', 7) %>" /></div></div>
+                <div class="field"><label>Même message répété (fois, en 30 s)</label><input type="number" min="0" max="20" name="spam_duplicates" value="<%= rv('spam', 'duplicates', 3) %>" /><span class="hint">0 pour désactiver. Les messages du spam sont tous supprimés.</span></div>
+              <% } else if (k === 'markdown') { %>
+                <div class="form-grid"><div class="field"><label>Spoilers maximum</label><input type="number" min="0" max="100" name="markdown_maxSpoilers" value="<%= rv('markdown', 'maxSpoilers', 5) %>" /><span class="hint">0 = pas de limite</span></div><div class="field"><label>Lignes de code maximum</label><input type="number" min="0" max="500" name="markdown_maxCodeLines" value="<%= rv('markdown', 'maxCodeLines', 30) %>" /><span class="hint">0 = pas de limite</span></div></div>
+                <label class="toggle-row"><span class="toggle-text"><strong>Interdire les titres (# Titre)</strong></span><input type="checkbox" class="switch" name="markdown_blockHeadings" value="on" <%= checked(rv('markdown', 'blockHeadings', true)) %> /></label>
+              <% } else if (k === 'accountAge') { %>
+                <div class="form-grid">
+                  <div class="field"><label>Âge minimum (jours)</label><input type="number" min="1" max="365" name="accountAge_days" value="<%= rv('accountAge', 'days', 7) %>" /></div>
+                  <div class="field"><label>Action</label><select name="accountAge_action"><% [['kick', 'Expulser'], ['ban', 'Bannir'], ['timeout', 'Exclusion temporaire']].forEach(([v, l]) => { %><option value="<%= v %>" <%= rv('accountAge', 'action', 'kick') === v ? 'selected' : '' %>><%= l %></option><% }) %></select></div>
+                </div>
+                <div class="field" data-show-if="accountAge_action=timeout"><label>Durée de l'exclusion (minutes)</label><input type="number" min="1" max="40320" name="accountAge_timeoutMinutes" value="<%= rv('accountAge', 'timeoutMinutes', 1440) %>" /></div>
+                <label class="toggle-row"><span class="toggle-text"><strong>Prévenir en MP</strong><span>Explique pourquoi et quand revenir</span></span><input type="checkbox" class="switch" name="accountAge_dm" value="on" <%= checked(rv('accountAge', 'dm', true)) %> /></label>
+              <% } %>
+              <% if (k !== 'accountAge') { %><div class="form-grid"><%- actionSelect(k, { mentions: 'timeout', spam: 'timeout', markdown: 'delete' }[k] || 'warn') %></div><% } %>
             </div>
           </div>
-          <div class="field" style="max-width:320px"><label>Durée du timeout (secondes)</label><input type="number" min="10" name="antiSpam_punishmentTime" value="<%= am.antiSpam?.punishmentTime ?? 600 %>" /><span class="hint">Utilisée aussi par l'action « timeout » des mots interdits.</span></div>
+        <% }) %>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><div><h2>Réglages généraux</h2><p>Où signaler les actions, et qui ne jamais filtrer.</p></div></div>
+        <div class="card-body stack">
+          <div class="field"><label>Salon de signalement</label><select name="automod_modLogChannelId"><%- channelOptions(am.modLogChannelId) %></select><span class="hint">Recommandé : c'est là qu'arrivent les alertes « compte piraté » avec leurs boutons.</span></div>
+          <div class="form-grid">
+            <div class="field"><label>Salons ignorés</label><select name="automod_ignoredChannels" multiple size="6"><%- multiOptions(textChannels.map(c => ({ id: c.id, name: '# ' + esc(c.name) })), am.ignoredChannels || []) %></select></div>
+            <div class="field"><label>Rôles ignorés</label><select name="automod_ignoredRoles" multiple size="6"><%- multiOptions(roleList.map(r => ({ id: r.id, name: '@ ' + esc(r.name) })), am.ignoredRoles || []) %></select></div>
+          </div>
+          <span class="hint">Ctrl / Cmd + clic pour sélectionner plusieurs éléments.</span>
         </div>
       </div>
 
@@ -953,7 +1013,7 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script id="page-data" type="application/json"><%- JSON.stringify(pageData).replace(/</g, '\\u003c') %></script>
-<script src="/static/guild.js?v=3"></script>
+<script src="/static/guild.js?v=4"></script>
 <script src="/static/stats.js?v=4"></script>
 <script src="/static/overview.js?v=1"></script>
 </body>
