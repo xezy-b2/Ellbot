@@ -17,7 +17,7 @@ import UserXP from './models/UserXP.js';
 import { levelFromXP } from './utils/xp.js';
 import generateRankCard from './utils/generateRankCard.js';
 import { handleTicketInteraction, handleTicketCloseInteraction, handleTicketClaimInteraction } from './features/tickets.js';
-import { handleAutomod, startAutomod, handleAutomodButton, isAutomodButton } from './features/automod.js';
+import { handleAutomod, startAutomod, handleAutomodButton, isAutomodButton, handleReportScam, REPORT_SCAM_NAME } from './features/automod.js';
 import { syncLevelRoles } from './features/levelRoles.js';
 import { reportError, reportInfo } from './utils/alerts.js';
 import { getGuildConfig } from './utils/configCache.js';
@@ -104,6 +104,12 @@ async function replyError(interaction, content) {
 
 client.on(Events.InteractionCreate, async (interaction) => {
   try {
+    // Clic droit sur un message → Applications → « Signaler une arnaque »
+    if (interaction.isMessageContextMenuCommand() && interaction.commandName === REPORT_SCAM_NAME) {
+      await handleReportScam(interaction);
+      return;
+    }
+
     // Auto-modération : boutons des alertes « compte piraté » (am:…)
     if (isAutomodButton(interaction)) {
       await handleAutomodButton(interaction);
